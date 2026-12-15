@@ -2904,6 +2904,7 @@
       $$('[data-preset]').forEach(b => b.classList.remove('active')); btn.classList.add('active');
       const loaded = PRESETS[btn.dataset.preset]();
       state.caseStudy = loaded.caseStudy; state.q = loaded.q;
+      if (loaded.caseStudy) state.savedCaseStudy = loaded.caseStudy;
       state.sideViewCollapsed = false; state.metricsExpanded = false; state.tagsExpanded = false; state.toolsExpanded = false;
       switchView('editor');
     }));
@@ -3013,17 +3014,36 @@
       bindInlineEmbedButtons(); closeDialog('dialog-media'); showToast(`Inserted ${kind} into stem`);
     });
 
-    // Scenario Shortcuts for Case Study Edge Cases
+    // Scenario Shortcuts for Case Study Edge Cases (Guaranteed clean repeatable state!)
     const actSc = (el) => { $$('.scenario-pill').forEach(b => b.classList.remove('active')); el.classList.add('active'); };
+    function ensureSampleImportQuestion(id, title, tabTitle, tabHtml) {
+      if (!state.bankStandalone.some(x => x.id === id)) {
+        state.bankStandalone.unshift({
+          ...makeBlankQuestion('mcq'), id, title, folders: ['Med-Surg II / Renal'], ready: true, linkedCase: null,
+          sideView: { activeTabId: 'att-' + id, tabs: [{ id: 'att-' + id, title: tabTitle, type: 'rich', unlockAt: 1, html: tabHtml }] },
+          stemHtml: `<p>Based on the newly attached <strong>${tabTitle}</strong> on the left, which clinical interpretation is most accurate?</p>`,
+          choices: [{ id: 'a', html: 'Prerenal AKI secondary to volume depletion', correct: true }, { id: 'b', html: 'Intrinsic acute tubular necrosis (ATN)', correct: false }, { id: 'c', html: 'Postrenal urinary tract obstruction', correct: false }]
+        });
+      }
+    }
     $('#sc-bank').addEventListener('click', (e) => { actSc(e.currentTarget); state.bankExpanded = true; switchView('bank'); });
-    $('#sc-add-att').addEventListener('click', (e) => { actSc(e.currentTarget); state.caseStudy = state.savedCaseStudy; state.q = state.caseStudy.items[state.caseStudy.activeIdx]; switchView('editor'); openAddFromBankModal(); });
+    $('#sc-add-att').addEventListener('click', (e) => {
+      actSc(e.currentTarget);
+      const fresh = PRESETS['case-study-1b']();
+      state.savedCaseStudy = fresh.caseStudy; state.caseStudy = fresh.caseStudy; state.q = fresh.q;
+      ensureSampleImportQuestion('Q-412', 'Acute Kidney Injury — Urinalysis & Fractional Excretion', 'Renal_Labs.pdf', '<p><strong>📄 Renal_Labs.pdf (Auto-Imported from Q-412):</strong> Urine Na⁺ 12 mEq/L, FENa &lt; 1%, Urine Osmolality 620 mOsm/kg — consistent with <strong>prerenal AKI</strong>.</p>');
+      switchView('editor'); openAddFromBankModal();
+      showToast('Click "+ Add to Case" on Q-412 to auto-add Renal_Labs.pdf (or Q-418 to test duplicate skip)!');
+    });
     $('#sc-6tab').addEventListener('click', (e) => {
       actSc(e.currentTarget);
-      state.caseStudy = state.savedCaseStudy; state.q = state.caseStudy.items[state.caseStudy.activeIdx];
+      const fresh = PRESETS['case-study-1b']();
+      state.savedCaseStudy = fresh.caseStudy; state.caseStudy = fresh.caseStudy; state.q = fresh.q;
       const sv = state.caseStudy.sideView;
       while (sv.tabs.length < MAX_SIDE_TABS) sv.tabs.push({ id: 'fill-' + sv.tabs.length, title: `Extra Chart Tab ${sv.tabs.length + 1}`, type: 'rich', unlockAt: 1, html: '<p>Clinical chart data…</p>' });
+      ensureSampleImportQuestion('Q-412', 'Acute Kidney Injury — Urinalysis & Fractional Excretion', 'Renal_Labs.pdf', '<p><strong>📄 Renal_Labs.pdf:</strong> Urine Na⁺ 12 mEq/L, FENa &lt; 1% — prerenal AKI.</p>');
       switchView('editor'); openAddFromBankModal();
-      showToast('Filled Side View to 6/6 tabs — click "+ Add to Case" on Q-412 to test the 6-Tab Conflict Modal!');
+      showToast('Side View is at 6/6 tabs — click "+ Add to Case" on Q-412 to trigger the 6-Tab Conflict Modal!');
     });
     $('#sc-remove').addEventListener('click', (e) => { actSc(e.currentTarget); state.caseStudy = state.savedCaseStudy; state.q = state.caseStudy.items[state.caseStudy.activeIdx]; switchView('editor'); openRemoveModal(); });
 
