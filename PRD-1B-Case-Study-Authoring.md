@@ -29,12 +29,15 @@ A Case Study is stored and rendered as a **single expandable container row** in 
   * **Type Badge:** `◫ Case Study` (distinct indigo pill).
   * **Title & ID:** Case Study title (e.g., *58yo Acute Hypovolemia & AKI — Unfolding Case*) + Container ID (`CS-101`).
   * **Child Summary:** Item count (`3 items`), mixed-type summary pills (`MCQ · MSQ · Match`), and Shared Side View badge (`3 tabs · 1 unlocks at Q2`).
-  * **Total Points:** Automatic sum of child points (`7 pts`).
-  * **Aggregate Metrics Pill:** Total Case Attempts, Avg Score (`68%`), and a proactive amber warning badge if **any** child item is flagged (`⚠ Q2 rpb 0.14`).
   * **Status & Folders:** Ready/Draft status pill + folder breadcrumbs.
-* **Expanded State (Click Row / Caret `▸`):**
-  * Reveals all child items (`Q1`, `Q2`, `Q3`…) indented in **strict sequential order**.
-  * Each child row shows: Sequence number (`Q1`), Question Type badge, stem snippet, individual points, individual `p-value` / `rpb`, and a **`⧉ Duplicate as Standalone`** action button.
+  * *(Note: **Points** and **Metrics** columns are intentionally omitted from the Question Bank table—points are configured in Assessment Context, and Bank metric columns will be addressed in a separate Metrics PRD.)*
+* **Expanded State (Click Caret `▸`):**
+  * Reveals all child items (`Q1`, `Q2`, `Q3`…) indented in **strict sequential order**, showing Sequence number (`Q1`), Question Type badge, stem/title snippet, and status—**with zero cluttered inline action buttons inside the table rows**.
+* **Row Selection → Side Menu (Inspector Drawer):**
+  * Clicking any row (Case Study container, expanded child item, or standalone item) opens the right-hand **Question Bank Side Menu**, which surfaces contextual preview details and actions:
+    * **When a Case Study row is selected:** `Edit Case Study`, shared Side View tab summary, folder links.
+    * **When a Linked Child row (`Q1…QN`) is selected:** `Open Q<N> in Case Study`, lock notice (`🔒 Linked to CS-101`), and **`⧉ Duplicate as Standalone`**.
+    * **When a Standalone row is selected:** `Edit Question`, attachment preview.
 * **Search & Filter Behavior:**
   * Searching by keyword, tag, or Question ID searches **both** the Case Study title/Side View **and** all child stems/choices. If a child matches, the parent Case Study row auto-expands and highlights the matching child.
 
@@ -56,10 +59,19 @@ Faculty can populate a Case Study via **two paths** from the Case Question Strip
 | :--- | :--- | :--- |
 | **Allowed Types** | All 8 core types (`MCQ`, `MSQ`, `True/False (Binary)`, `FIB`, `Essay`, `Short Answer`, `Hotspot`, `Match`) + Next-Gen types (`Matrix`, `Highlight`, `Drag & Drop`) | Mirrors real mixed-type NCLEX-NGN & NPTE case studies. |
 | **Nested Case Studies** | **Blocked** | A Case Study cannot be added inside another Case Study (prevents recursive containers and broken navigation). |
-| **Already-Linked Child Questions** | **Blocked (Clone Required)** | A question already belonging to `CS-204` cannot be linked into `CS-101` directly—picker disables it with a **`Clone & Add`** option so `CS-204` is never mutated. |
+| **Already-Linked Child Questions** | **Blocked (Clone Required)** | A question already belonging to `CS-204` cannot be linked into `CS-101` directly—picker disables direct linking and offers **`⧉ Clone & Add`** instead. *(See Justification below.)* |
 | **Standalone Bowtie Items** | **Soft Warning** | Bowtie already tests all 6 CJMM steps standalone; faculty are warned before embedding inside a multi-question case. |
 | **Hotspot Guardrail** | **Allowed (38/62 Split)** | When viewing a Hotspot child item inside a Case Study, the Shared Left Side View automatically respects the **38% Left / 62% Right** precision guardrail. |
 | **Item Count Limit** | **Soft guidance: 6 items · Hard cap: 10 items** | 6 items matches the official NCLEX-NGN unfolding case study; hard cap at 10 prevents exam fatigue and scroll bloat. |
+
+### Why Already-Linked Child Questions Cannot Be Linked into Another Case Study (Justification)
+Allowing a single child question (e.g., `Q-909` inside `CS-204`) to be live-linked into a second Case Study (`CS-101`) creates four severe clinical and operational failures:
+1. **Silent Cross-Case Mutation Hazard:** If an instructor edits `Q-909`'s stem or answer choices to fit `CS-101`'s patient scenario, it silently mutates `CS-204`—potentially breaking another faculty member's live exam.
+2. **Conflicting Shared Side View & Unfolding Dependencies:** A linked child question is authored against its parent Case Study's specific patient chart, timestamps, and tab-unlock timing (`Visible from: Q2`). Sharing one question across two different patient charts creates mismatched clinical cues and ambiguous attachment ownership.
+3. **Corrupted Psychometric Validity (Accreditation Risk):** Item difficulty (`p-value`) and discrimination (`rpb`) depend on the surrounding case vignette and preceding items. Sharing one Question ID across two different Case Studies mixes two distinct clinical contexts into one metric bucket, invalidating CCNE / CAPTE item analysis.
+4. **Regrade & Audit Blast Radius:** Correcting an answer key in `CS-101` would inadvertently cause key drift or unintended regrades in `CS-204`.
+
+**Resolution:** Providing a 1-click **`⧉ Clone & Add`** action in the picker gives faculty instant reuse by creating an independent copy with its own Question ID (`Q-909-COPY`, `0 attempts`)—zero cross-case risk.
 
 ---
 
@@ -110,7 +122,7 @@ A child question inside a Case Study **cannot** be cherry-picked into an assessm
   2. **Answer Leakage / Security:** Using `Q3` standalone on the same exam (or practice quiz) as the parent Case Study leaks clinical cues.
   3. **Psychometric Validity:** Mixing standalone attempts and unfolding-case attempts under the same Question ID corrupts `p-value` and `rpb` accuracy.
 * **1-Click Escape Hatch (`⧉ Duplicate as Standalone`):**
-  * Available both in the Question Bank's expanded child list and inside the Case Study editor.
+  * Available inside the **Question Bank Side Menu** (when selecting an expanded child row) and inside the Case Study Editor header.
   * Creates a brand-new independent standalone copy (`Q-NEW`, `0 attempts`) and automatically copies the Side View tabs visible at that child's step—so faculty can reuse the clinical concept standalone without mutating the Case Study or polluting its metrics.
 
 ---
@@ -119,7 +131,8 @@ A child question inside a Case Study **cannot** be cherry-picked into an assessm
 
 Metrics operate at **two coordinated levels**:
 
-### Level 1: Case Study Aggregate Metrics (Question Bank Row & Case Header)
+### Level 1: Case Study Aggregate Metrics (Inside Case Study Editor)
+* *(Note: Question Bank metric columns will be covered in a separate Metrics PRD; inside the Case Study Editor, metrics are surfaced cleanly without cluttering the Bank table.)*
 * **Case Attempts:** Number of students who completed the Case Study.
 * **Avg Case Score:** Mean total points & percentage across all child items (e.g., `4.8 / 7.0 pts · 69%`).
 * **Avg Total Case Time:** Combined time spent across all child items (`5m 42s`).

@@ -452,8 +452,20 @@
     .bank-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     .bank-row-case { background: #fafbff; cursor: pointer; }
     .bank-row-case:hover { background: #eef2ff; }
-    .bank-row-child { background: #ffffff; }
+    .bank-row-child { background: #ffffff; cursor: pointer; }
+    .bank-row-child:hover { background: #f8fafc; }
     .bank-row-child td:first-child { padding-left: 34px; border-left: 3px solid var(--accent); }
+    .bank-row-standalone { cursor: pointer; }
+    .bank-row-standalone:hover { background: #f8fafc; }
+    .bank-row-selected { background: var(--accent-soft) !important; }
+    .bank-caret-btn { border: none; background: transparent; padding: 2px 6px; font-size: 13px; color: var(--text-secondary); }
+    .bank-caret-btn:hover { background: #e0e7ff; color: var(--accent); }
+    .bank-side-drawer {
+      position: fixed; top: 56px; right: 0; bottom: 0; width: 390px; max-width: 92vw;
+      background: var(--surface); border-left: 1px solid var(--border-strong);
+      box-shadow: -12px 0 36px rgb(15 23 42 / 0.16); z-index: 48;
+      display: flex; flex-direction: column; animation: slideLeftIn 0.16s ease-out;
+    }
     .bank-search-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border); background: #fafbfd; }
     .picker-item { border: 1px solid var(--border); border-radius: 8px; padding: 11px 13px; margin-bottom: 9px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; }
     .picker-item.locked { background: #f8fafc; opacity: 0.85; }
@@ -592,6 +604,9 @@
       <div id="student-preview-frame" class="student-preview-frame"></div>
     </section>
   </main>
+
+  <!-- Question Bank Row Selection Side Menu -->
+  <aside id="bank-side-drawer" class="bank-side-drawer hidden" aria-label="Selected Question Bank Item Details"></aside>
 
   <!-- On-Demand AI Quality Slide-Over Drawer -->
   <aside id="ai-drawer" class="ai-drawer-overlay hidden" aria-label="AI Question Quality Analysis">
@@ -1216,6 +1231,7 @@
       previewViewport: 'desktop',
       bankExpanded: true,
       bankSearch: '',
+      selectedBankRow: null, // { kind: 'case' | 'child' | 'standalone', idx?: number }
       savedCaseStudy: INITIAL_CASE,
       caseStudy: INITIAL_CASE,
       q: INITIAL_CASE.items[0],
@@ -2550,22 +2566,110 @@
       showToast(`Created new Case Study ${state.caseStudy.id} with Shared Side View + Q1 & Q2`);
     }
 
+    function renderBankSideDrawer() {
+      const drawer = $('#bank-side-drawer'), sel = state.selectedBankRow;
+      if (!sel || state.activeView !== 'bank') { drawer.classList.add('hidden'); return; }
+      const cs = state.savedCaseStudy;
+      drawer.classList.remove('hidden');
+
+      if (sel.kind === 'case') {
+        drawer.innerHTML = `
+          <div class="card-header">
+            <div class="flex items-center gap-2"><span class="badge badge-indigo">◫ Case Study</span><strong>${cs.id}</strong></div>
+            <button type="button" class="btn-ghost btn-xs" id="btn-close-bank-drawer" aria-label="Close">✕</button>
+          </div>
+          <div style="padding:16px;overflow-y:auto;flex:1;">
+            <h2 style="margin:0 0 6px;font-size:15px;">${cs.title}</h2>
+            <div class="text-xs mb-2">📁 ${cs.folder}</div>
+            <div class="flex gap-2 mb-2" style="flex-wrap:wrap;">
+              <span class="badge badge-slate">${cs.items.length} Sequential Items</span>
+              <span class="badge badge-indigo">${cs.sideView.tabs.length} Shared Side View Tabs</span>
+              ${cs.forwardOnly ? '<span class="badge badge-amber">🔒 Forward-Only Lock</span>' : ''}
+            </div>
+            <span class="field-label mt-3">Shared Side View Tabs</span>
+            <div class="flex gap-2 mb-2" style="flex-wrap:wrap;">
+              ${cs.sideView.tabs.map(t => `<span class="badge badge-slate">📝 ${t.title}${(t.unlockAt || 1) > 1 ? ` (Q${t.unlockAt}+)` : ''}</span>`).join('')}
+            </div>
+            <span class="field-label mt-3">Included Questions</span>
+            ${cs.items.map((c, i) => `<div style="padding:7px 9px;border:1px solid var(--border);border-radius:6px;margin-bottom:6px;font-size:12.5px;"><strong>Q${i + 1} (${c.type.toUpperCase()}):</strong> ${c.title || 'Untitled'}</div>`).join('')}
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-muted);display:flex;gap:8px;">
+            <button type="button" class="btn-primary btn-sm" style="flex:1;justify-content:center;" id="drawer-edit-cs">Edit Case Study →</button>
+          </div>`;
+        $('#drawer-edit-cs').onclick = () => { state.caseStudy = cs; state.q = cs.items[cs.activeIdx]; switchView('editor'); };
+      } else if (sel.kind === 'child') {
+        const idx = sel.idx, child = cs.items[idx];
+        const visTabs = cs.sideView.tabs.filter(t => (t.unlockAt || 1) <= idx + 1);
+        drawer.innerHTML = `
+          <div class="card-header">
+            <div class="flex items-center gap-2"><span class="badge badge-indigo">Q${idx + 1} · ${child.type.toUpperCase()}</span><strong>${child.id}</strong></div>
+            <button type="button" class="btn-ghost btn-xs" id="btn-close-bank-drawer" aria-label="Close">✕</button>
+          </div>
+          <div style="padding:16px;overflow-y:auto;flex:1;">
+            <h2 style="margin:0 0 8px;font-size:15px;">${child.title || '(Untitled Child Item)'}</h2>
+            <div style="padding:9px 11px;border-radius:8px;background:var(--warning-soft);border:1px solid var(--warning-border);font-size:12px;margin-bottom:12px;">
+              🔒 <strong>Linked to ${cs.id}:</strong> Cannot be added standalone to another exam or linked into another Case Study. Use <em>Duplicate as Standalone</em> below to create an independent copy.
+            </div>
+            <span class="field-label">Question Stem Preview</span>
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#fafbfd;font-size:13px;margin-bottom:12px;">${child.stemHtml || '<em>(Empty stem)</em>'}</div>
+            <span class="field-label">Visible Shared Tabs at Q${idx + 1} (${visTabs.length})</span>
+            <div class="flex gap-2" style="flex-wrap:wrap;">${visTabs.map(t => `<span class="badge badge-slate">📝 ${t.title}</span>`).join('')}</div>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-muted);display:flex;flex-direction:column;gap:8px;">
+            <button type="button" class="btn-primary btn-sm" style="justify-content:center;" id="drawer-open-child">Open Q${idx + 1} in Case Study →</button>
+            <button type="button" class="btn-soft btn-sm" style="justify-content:center;" id="drawer-clone-child">⧉ Duplicate as Standalone</button>
+          </div>`;
+        $('#drawer-open-child').onclick = () => { cs.activeIdx = idx; state.caseStudy = cs; state.q = cs.items[idx]; switchView('editor'); };
+        $('#drawer-clone-child').onclick = () => {
+          const clone = JSON.parse(JSON.stringify(child));
+          clone.id = 'Q-CLONE-' + Math.floor(100 + Math.random() * 899);
+          clone.title = `${child.title || child.id} (Standalone Copy)`;
+          clone.metrics = null; clone.linkedCase = null;
+          clone.sideView = visTabs.length ? { activeTabId: visTabs[0].id, tabs: JSON.parse(JSON.stringify(visTabs)) } : null;
+          state.bankStandalone.unshift(clone);
+          state.selectedBankRow = { kind: 'standalone', idx: 0 };
+          renderBank();
+          showToast(`Duplicated ${child.id} as standalone "${clone.id}" (copied ${visTabs.length} visible tabs)`);
+        };
+      } else if (sel.kind === 'standalone') {
+        const s = state.bankStandalone[sel.idx];
+        if (!s) { state.selectedBankRow = null; drawer.classList.add('hidden'); return; }
+        drawer.innerHTML = `
+          <div class="card-header">
+            <div class="flex items-center gap-2"><span class="badge badge-slate">Standalone · ${s.type.toUpperCase()}</span><strong>${s.id}</strong></div>
+            <button type="button" class="btn-ghost btn-xs" id="btn-close-bank-drawer" aria-label="Close">✕</button>
+          </div>
+          <div style="padding:16px;overflow-y:auto;flex:1;">
+            <h2 style="margin:0 0 6px;font-size:15px;">${s.title}</h2>
+            <div class="text-xs mb-2">📁 ${(s.folders || [])[0] || ALL_FOLDERS[0]}</div>
+            ${s.linkedCase ? `<div style="padding:9px 11px;border-radius:8px;background:var(--warning-soft);border:1px solid var(--warning-border);font-size:12px;margin-bottom:12px;">🔒 Already linked to <strong>${s.linkedCase}</strong>.</div>` : ''}
+            ${s.sideView?.tabs?.length ? `<div class="mb-2"><span class="badge badge-indigo">📎 Attachment: ${s.sideView.tabs[0].title}</span></div>` : ''}
+            <span class="field-label mt-2">Question Stem Preview</span>
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#fafbfd;font-size:13px;">${s.stemHtml || '<em>(Empty stem)</em>'}</div>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-muted);display:flex;gap:8px;">
+            <button type="button" class="btn-primary btn-sm" style="flex:1;justify-content:center;" id="drawer-edit-standalone">Edit Standalone Question →</button>
+          </div>`;
+        $('#drawer-edit-standalone').onclick = () => { state.caseStudy = null; state.q = s; switchView('editor'); };
+      }
+
+      $('#btn-close-bank-drawer')?.addEventListener('click', () => { state.selectedBankRow = null; renderBank(); });
+    }
+
     function renderBank() {
       const cs = state.savedCaseStudy;
-      const sumPts = cs.items.reduce((s, it) => s + (Number(it.points) || 0), 0);
-      const totalPts = cs.useCustomWeight ? cs.customWeight : sumPts;
-      const flagged = cs.items.filter(i => i.metrics?.issue);
       const q = state.bankSearch.toLowerCase();
       const childMatches = cs.items.some(i => (i.title || '').toLowerCase().includes(q) || i.id.toLowerCase().includes(q));
       const caseMatches = !q || cs.title.toLowerCase().includes(q) || cs.id.toLowerCase().includes(q) || childMatches;
       const expanded = state.bankExpanded || (q && childMatches);
+      const isSel = (kind, idx) => state.selectedBankRow && state.selectedBankRow.kind === kind && (idx === undefined || state.selectedBankRow.idx === idx);
 
       $('#view-bank').innerHTML = `
         <div class="card">
           <div class="card-header" style="flex-wrap:wrap;gap:10px;">
             <div>
-              <strong>📚 Question Bank — Case Study Container &amp; Standalone Items</strong>
-              <div class="text-xs">Case Studies render as a single expandable container row. Create a new Question or Case Study directly from the creator dropdown.</div>
+              <strong>📚 Question Bank</strong>
+              <div class="text-xs">Click any row (Case Study, expanded child, or standalone item) to open its Side Menu with actions like <em>Duplicate as Standalone</em>.</div>
             </div>
             <div class="popover-anchor">
               <button type="button" class="btn-primary btn-sm" id="btn-bank-new-menu">+ Create New Question ▾</button>
@@ -2583,53 +2687,43 @@
             </div>
           </div>
           <div class="bank-search-bar">
-            <input type="text" id="bank-search-inp" class="text-input" style="max-width:340px;" value="${state.bankSearch.replace(/"/g, '&quot;')}" placeholder="Search Case Studies, child IDs (try CS-Q2), or standalone items…" />
-            <span class="text-xs">Linked child items are locked from standalone selection — use <strong>⧉ Duplicate as Standalone</strong> to clone cleanly.</span>
+            <input type="text" id="bank-search-inp" class="text-input" style="max-width:360px;" value="${state.bankSearch.replace(/"/g, '&quot;')}" placeholder="Search Case Studies, child IDs (try CS-Q2), or standalone items…" />
+            <span class="text-xs">Points &amp; Metrics columns are intentionally omitted here (handled in Assessment Context &amp; dedicated Metrics PRD).</span>
           </div>
           <div style="overflow-x:auto;">
             <table class="bank-table">
-              <thead><tr><th>Item / Title</th><th>Type &amp; Structure</th><th>Points</th><th>Metrics</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Item / Title</th><th>Type &amp; Structure</th><th>Folder</th><th>Status</th></tr></thead>
               <tbody>
                 ${caseMatches ? `
-                  <tr class="bank-row-case" id="bank-cs-row">
+                  <tr class="bank-row-case ${isSel('case') ? 'bank-row-selected' : ''}" id="bank-cs-row">
                     <td>
                       <div class="flex items-center gap-2" style="flex-wrap:wrap;">
-                        <span>${expanded ? '▾' : '▸'}</span>
+                        <button type="button" class="bank-caret-btn" id="btn-bank-caret" aria-label="Expand or collapse Case Study">${expanded ? '▾' : '▸'}</button>
                         <span class="badge badge-indigo">◫ Case Study</span>
                         <strong>${cs.title}</strong>
                         <span class="badge badge-slate">${cs.id}</span>
                       </div>
-                      <div class="text-xs" style="margin-left:18px;margin-top:2px;">📁 ${cs.folder} · ${cs.sideView.tabs.length} Shared Tabs · ${cs.forwardOnly ? '🔒 Forward-Only Lock ON' : 'Backtracking Allowed'}</div>
+                      <div class="text-xs" style="margin-left:28px;margin-top:2px;">${cs.sideView.tabs.length} Shared Side View Tabs · ${cs.forwardOnly ? '🔒 Forward-Only Lock' : 'Backtracking Allowed'}</div>
                     </td>
                     <td><strong>${cs.items.length} items</strong><div class="text-xs">${cs.items.map(i => i.type.toUpperCase()).join(' · ')}</div></td>
-                    <td><strong>${totalPts} pts</strong><div class="text-xs">${cs.useCustomWeight ? 'Scaled weight' : 'Sum of children'}</div></td>
-                    <td>
-                      <div><strong>${cs.aggMetrics.attempts}</strong> attempts · Avg <strong>${cs.aggMetrics.avgScorePct}%</strong></div>
-                      ${flagged.length ? `<button type="button" class="btn-amber btn-xs mt-2" id="btn-bank-jump-flag">⚠ ${flagged.length} flagged (${flagged[0].id} rpb ${flagged[0].metrics.rpb}) →</button>` : '<span class="badge badge-green">All Healthy</span>'}
-                    </td>
-                    <td><button type="button" class="btn-soft btn-xs" id="btn-bank-edit-cs">Edit Case Study</button></td>
+                    <td class="text-xs">📁 ${cs.folder}</td>
+                    <td><span class="badge badge-green">Ready</span></td>
                   </tr>
                   ${expanded ? cs.items.map((child, idx) => `
-                    <tr class="bank-row-child">
+                    <tr class="bank-row-child ${isSel('child', idx) ? 'bank-row-selected' : ''}" data-sel-child="${idx}">
                       <td>
                         <div class="flex items-center gap-2" style="flex-wrap:wrap;">
                           <span class="badge badge-slate">Q${idx + 1} · ${child.id}</span>
                           <strong>${child.title || '(Untitled Child Item)'}</strong>
                         </div>
-                        <div class="text-xs" style="margin-top:2px;">🔒 Linked to ${cs.id} — cannot be selected standalone</div>
+                        <div class="text-xs" style="margin-top:2px;">🔒 Linked to ${cs.id} · Click row for Side Menu</div>
                       </td>
                       <td><span class="badge badge-slate">${child.type.toUpperCase()}</span></td>
-                      <td>${child.points} pt(s)</td>
-                      <td>${child.metrics ? `p=${child.metrics.pValue} · rpb <strong style="${child.metrics.issue ? 'color:var(--danger);' : ''}">${child.metrics.rpb}</strong>` : '<span class="text-xs">New (0 attempts)</span>'}</td>
-                      <td>
-                        <div class="flex gap-2">
-                          <button type="button" class="btn-xs" data-bank-open-child="${idx}">Open Q${idx + 1}</button>
-                          <button type="button" class="btn-soft btn-xs" data-bank-clone-child="${idx}">⧉ Duplicate as Standalone</button>
-                        </div>
-                      </td>
+                      <td class="text-xs">Inherited (${cs.id})</td>
+                      <td><span class="badge ${child.ready ? 'badge-green' : 'badge-slate'}">${child.ready ? 'Ready' : 'Draft'}</span></td>
                     </tr>`).join('') : ''}` : ''}
-                ${state.bankStandalone.filter(s => !q || (s.title || '').toLowerCase().includes(q) || s.id.toLowerCase().includes(q)).map((s, si) => `
-                  <tr>
+                ${state.bankStandalone.map((s, si) => ({ s, si })).filter(({ s }) => !q || (s.title || '').toLowerCase().includes(q) || s.id.toLowerCase().includes(q)).map(({ s, si }) => `
+                  <tr class="bank-row-standalone ${isSel('standalone', si) ? 'bank-row-selected' : ''}" data-sel-standalone="${si}">
                     <td>
                       <div class="flex items-center gap-2" style="flex-wrap:wrap;">
                         <span class="badge badge-slate">Standalone</span>
@@ -2637,12 +2731,11 @@
                         <span class="badge badge-slate">${s.id}</span>
                         ${s.linkedCase ? `<span class="badge badge-amber">🔒 Linked to ${s.linkedCase}</span>` : ''}
                       </div>
-                      <div class="text-xs" style="margin-top:2px;">📁 ${(s.folders || [])[0] || ALL_FOLDERS[0]}${s.sideView?.tabs?.length ? ` · 📎 Has attachment: <strong>${s.sideView.tabs[0].title}</strong>` : ''}</div>
+                      ${s.sideView?.tabs?.length ? `<div class="text-xs" style="margin-top:2px;">📎 Attachment: <strong>${s.sideView.tabs[0].title}</strong></div>` : ''}
                     </td>
                     <td><span class="badge badge-slate">${s.type.toUpperCase()}</span></td>
-                    <td>${s.points} pt(s)</td>
-                    <td><span class="text-xs">${s.metrics ? `${s.metrics.attempts} attempts` : '0 attempts'}</span></td>
-                    <td><button type="button" class="btn-xs" data-bank-edit-standalone="${si}">Edit Standalone</button></td>
+                    <td class="text-xs">📁 ${(s.folders || [])[0] || ALL_FOLDERS[0]}</td>
+                    <td><span class="badge ${s.ready ? 'badge-green' : 'badge-slate'}">${s.ready ? 'Ready' : 'Draft'}</span></td>
                   </tr>`).join('')}
               </tbody>
             </table>
@@ -2651,32 +2744,14 @@
 
       const nm = $('#bank-new-dropdown');
       $('#btn-bank-new-menu').onclick = (e) => { e.stopPropagation(); nm.classList.toggle('hidden'); };
-      $('#bank-create-standalone').onclick = () => { nm.classList.add('hidden'); state.caseStudy = null; state.q = makeBlankQuestion('mcq'); switchView('editor'); };
-      $('#bank-create-case').onclick = () => { nm.classList.add('hidden'); createBlankCaseStudy(); };
+      $('#bank-create-standalone').onclick = () => { nm.classList.add('hidden'); state.selectedBankRow = null; state.caseStudy = null; state.q = makeBlankQuestion('mcq'); switchView('editor'); };
+      $('#bank-create-case').onclick = () => { nm.classList.add('hidden'); state.selectedBankRow = null; createBlankCaseStudy(); };
       $('#bank-search-inp').oninput = (e) => { state.bankSearch = e.target.value; renderBank(); };
-      $('#bank-cs-row')?.addEventListener('click', () => { state.bankExpanded = !state.bankExpanded; renderBank(); });
-      $('#btn-bank-edit-cs')?.addEventListener('click', (e) => { e.stopPropagation(); state.caseStudy = cs; state.q = cs.items[cs.activeIdx]; switchView('editor'); });
-      $('#btn-bank-jump-flag')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const fi = cs.items.findIndex(x => x.metrics?.issue);
-        if (fi >= 0) { cs.activeIdx = fi; state.caseStudy = cs; state.q = cs.items[fi]; state.metricsExpanded = true; switchView('editor'); }
-      });
-      $$('[data-bank-open-child]').forEach(b => b.onclick = () => { cs.activeIdx = Number(b.dataset.bankOpenChild); state.caseStudy = cs; state.q = cs.items[cs.activeIdx]; switchView('editor'); });
-      $$('[data-bank-clone-child]').forEach(b => b.onclick = () => {
-        const idx = Number(b.dataset.bankCloneChild), orig = cs.items[idx];
-        const visTabs = cs.sideView.tabs.filter(t => (t.unlockAt || 1) <= idx + 1);
-        const clone = JSON.parse(JSON.stringify(orig));
-        clone.id = 'Q-CLONE-' + Math.floor(100 + Math.random() * 899);
-        clone.title = `${orig.title} (Standalone Copy)`;
-        clone.metrics = null; clone.linkedCase = null;
-        clone.sideView = visTabs.length ? { activeTabId: visTabs[0].id, tabs: JSON.parse(JSON.stringify(visTabs)) } : null;
-        state.bankStandalone.unshift(clone);
-        renderBank();
-        showToast(`Duplicated ${orig.id} as standalone "${clone.id}" (0 attempts · copied ${visTabs.length} visible tabs)`);
-      });
-      $$('[data-bank-edit-standalone]').forEach(b => b.onclick = () => {
-        state.caseStudy = null; state.q = state.bankStandalone[Number(b.dataset.bankEditStandalone)]; switchView('editor');
-      });
+      $('#btn-bank-caret')?.addEventListener('click', (e) => { e.stopPropagation(); state.bankExpanded = !state.bankExpanded; renderBank(); });
+      $('#bank-cs-row')?.addEventListener('click', () => { state.selectedBankRow = { kind: 'case' }; renderBank(); });
+      $$('[data-sel-child]').forEach(tr => tr.onclick = () => { state.selectedBankRow = { kind: 'child', idx: Number(tr.dataset.selChild) }; renderBank(); });
+      $$('[data-sel-standalone]').forEach(tr => tr.onclick = () => { state.selectedBankRow = { kind: 'standalone', idx: Number(tr.dataset.selStandalone) }; renderBank(); });
+      renderBankSideDrawer();
     }
 
     function openAddFromBankModal() {
@@ -2811,8 +2886,8 @@
       $('#nav-editor').setAttribute('aria-pressed', v === 'editor');
       $('#nav-preview').setAttribute('aria-pressed', v === 'preview');
       if (v === 'bank') { toggleAiDrawer(false); renderBank(); }
-      else if (v === 'editor') renderEditor();
-      else { toggleAiDrawer(false); renderPreview(); }
+      else if (v === 'editor') { $('#bank-side-drawer')?.classList.add('hidden'); renderEditor(); }
+      else { toggleAiDrawer(false); $('#bank-side-drawer')?.classList.add('hidden'); renderPreview(); }
     }
 
     $('#nav-bank').addEventListener('click', () => switchView('bank'));
