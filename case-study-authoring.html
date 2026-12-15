@@ -1453,11 +1453,12 @@
                   ${q.type === 'hotspot' ? `<span class="badge badge-slate">38% Safe</span>` : ''}
                 </div>
                 <div class="flex items-center gap-2">
-                  <button type="button" class="btn-xs" id="btn-add-side-tab" ${atLimit ? 'disabled title="Maximum 6 tabs reached"' : ''}>+ Add Tab</button>
+                  <button type="button" class="btn-xs" id="btn-add-side-tab" ${atLimit ? 'disabled title="Maximum 6 tabs reached — delete a tab or place media inline"' : ''}>${atLimit ? '6/6 Max' : '+ Add Tab'}</button>
                   <button type="button" class="btn-ghost btn-xs" id="btn-collapse-side" title="Collapse Side View (preserves tabs)">⇤ Collapse</button>
                 </div>
               </div>
               <div class="tablist" role="tablist" aria-label="Side View reference tabs" id="side-tablist"></div>
+              ${atLimit ? `<div style="padding:6px 12px;background:var(--warning-soft);border-bottom:1px solid var(--warning-border);font-size:11.5px;color:var(--warning);">⚠ <strong>6 / 6 Tab Limit Reached</strong> — Cannot add a 7th tab. Delete a tab or place new images/tables inline in the stem.</div>` : ''}
               <div id="side-tabpanel-mount" style="flex:1;display:flex;flex-direction:column;overflow:auto;"></div>
             </div>
             <div class="split-resizer" id="split-resizer" role="separator" aria-orientation="vertical"></div>
@@ -2755,26 +2756,36 @@
     }
 
     function openAddFromBankModal() {
-      const list = $('#bank-picker-list');
-      list.innerHTML = `<p class="text-xs" style="margin-top:0;">Importing a question with an attachment <strong>auto-adds</strong> its attachment to Shared Side View (set to unlock at the new question's position), deduplicates matching tab names, and guards against the 6-tab maximum.</p>` +
-        state.bankStandalone.map((item, i) => `
-          <div class="picker-item ${item.linkedCase ? 'locked' : ''}">
+      const list = $('#bank-picker-list'), sv = state.caseStudy?.sideView;
+      const atMax = !!(sv && sv.tabs.length >= MAX_SIDE_TABS);
+      const limitBanner = atMax
+        ? `<div style="padding:9px 12px;border-radius:8px;background:var(--warning-soft);border:1px solid var(--warning-border);font-size:12px;color:var(--warning);margin-bottom:10px;">⚠ <strong>Shared Side View is full (6 / 6 tabs).</strong> Importing a question with a new attachment (e.g., <strong>Q-412 · Renal_Labs.pdf</strong>) will trigger the <strong>7th-Attachment Conflict Resolver</strong>.</div>`
+        : `<p class="text-xs" style="margin-top:0;">Importing a question with an attachment <strong>auto-adds</strong> its attachment to Shared Side View (set to unlock at the new question's position), deduplicates matching tab names, and guards against the 6-tab maximum.</p>`;
+      list.innerHTML = limitBanner +
+        state.bankStandalone.map((item, i) => {
+          const attTitle = item.sideView?.tabs?.[0]?.title;
+          const isDup = attTitle && sv?.tabs.some(t => t.title.toLowerCase() === attTitle.toLowerCase());
+          const triggersConflict = atMax && attTitle && !isDup && !item.linkedCase;
+          return `
+          <div class="picker-item ${item.linkedCase ? 'locked' : ''}" style="${triggersConflict ? 'border-color:var(--warning-border);background:#fffdf5;' : ''}">
             <div>
               <div class="flex items-center gap-2" style="flex-wrap:wrap;">
                 <span class="badge badge-slate">${item.id} · ${item.type.toUpperCase()}</span>
                 <strong>${item.title}</strong>
+                ${triggersConflict ? `<span class="badge badge-amber">⚠ 7th Tab Conflict</span>` : ''}
               </div>
               <div class="text-xs mt-2">
                 ${item.linkedCase ? `🔒 Already linked to <strong>${item.linkedCase}</strong> — cannot link directly.` : ''}
-                ${item.sideView?.tabs?.length ? `📎 Carries attachment: <strong>${item.sideView.tabs[0].title}</strong>` : 'No separate attachment'}
+                ${attTitle ? `📎 Carries attachment: <strong>${attTitle}</strong>${isDup ? ' (Duplicate — will skip)' : ''}` : 'No separate attachment'}
               </div>
             </div>
             <div>
               ${item.linkedCase
                 ? `<button type="button" class="btn-soft btn-xs" data-pick-clone="${i}">⧉ Clone &amp; Add</button>`
-                : `<button type="button" class="btn-primary btn-xs" data-pick-add="${i}">+ Add to Case</button>`}
+                : `<button type="button" class="${triggersConflict ? 'btn-amber' : 'btn-primary'} btn-xs" data-pick-add="${i}">${triggersConflict ? '+ Add (Resolve 7th Tab)' : '+ Add to Case'}</button>`}
             </div>
-          </div>`).join('');
+          </div>`;
+        }).join('');
       $$('[data-pick-add]', list).forEach(b => b.onclick = () => importBankItem(Number(b.dataset.pickAdd), false));
       $$('[data-pick-clone]', list).forEach(b => b.onclick = () => importBankItem(Number(b.dataset.pickClone), true));
       openDialog('dialog-add-bank');
@@ -3042,8 +3053,10 @@
       const sv = state.caseStudy.sideView;
       while (sv.tabs.length < MAX_SIDE_TABS) sv.tabs.push({ id: 'fill-' + sv.tabs.length, title: `Extra Chart Tab ${sv.tabs.length + 1}`, type: 'rich', unlockAt: 1, html: '<p>Clinical chart data…</p>' });
       ensureSampleImportQuestion('Q-412', 'Acute Kidney Injury — Urinalysis & Fractional Excretion', 'Renal_Labs.pdf', '<p><strong>📄 Renal_Labs.pdf:</strong> Urine Na⁺ 12 mEq/L, FENa &lt; 1% — prerenal AKI.</p>');
-      switchView('editor'); openAddFromBankModal();
-      showToast('Side View is at 6/6 tabs — click "+ Add to Case" on Q-412 to trigger the 6-Tab Conflict Modal!');
+      switchView('editor');
+      const q412Idx = state.bankStandalone.findIndex(x => x.id === 'Q-412');
+      if (q412Idx >= 0) importBankItem(q412Idx, false);
+      showToast('Simulated importing Q-412 (Renal_Labs.pdf) as a 7th attachment — Side View is capped at 6/6 tabs!');
     });
     $('#sc-remove').addEventListener('click', (e) => { actSc(e.currentTarget); state.caseStudy = state.savedCaseStudy; state.q = state.caseStudy.items[state.caseStudy.activeIdx]; switchView('editor'); openRemoveModal(); });
 
