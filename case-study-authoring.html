@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Case Study Authoring, Question Bank & Edge Cases — Interactive Prototype</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --surface-muted: #f1f5f9; --surface-hover: #f8fafc;
+      --border: #e2e8f0; --border-strong: #cbd5e1; --text: #0f172a; --text-secondary: #475569; --text-muted: #64748b;
+      --accent: #4338ca; --accent-hover: #3730a3; --accent-soft: #eef2ff; --accent-border: #c7d2fe;
+      --success: #047857; --success-soft: #ecfdf5; --success-border: #a7f3d0;
+      --warning: #b45309; --warning-soft: #fffbeb; --warning-border: #fde68a;
+      --danger: #b91c1c; --danger-soft: #fef2f2; --danger-border: #fecaca;
+      --radius-sm: 6px; --radius: 10px; --radius-lg: 14px;
+      --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05); --shadow-lg: 0 16px 40px rgb(15 23 42 / 0.16);
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column; }
+
+    button {
+      font-family: inherit; font-size: 13px; cursor: pointer; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+      padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 500;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    button:hover:not(:disabled) { background: var(--surface-muted); border-color: #94a3b8; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-soft { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .btn-soft:hover:not(:disabled) { background: #e0e7ff; }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-muted); color: var(--text); }
+    .btn-amber { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-border); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn-xs { padding: 2px 7px; font-size: 11.5px; }
+
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .badge-indigo { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+    .badge-slate { background: var(--surface-muted); color: var(--text-secondary); border: 1px solid var(--border); }
+    .badge-green { background: var(--success-soft); color: var(--success); border: 1px solid var(--success-border); }
+    .badge-amber { background: var(--warning-soft); color: var(--warning); border: 1px solid var(--warning-border); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
+    .badge-new { background: #dc2626; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 999px; font-weight: 700; }
+
+    /* Header */
+    .app-header {
+      background: var(--surface); border-bottom: 1px solid var(--border); padding: 9px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; position: sticky; top: 0; z-index: 30; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+    .brand-title { font-weight: 700; font-size: 15px; line-height: 1.2; }
+    .brand-sub { font-size: 11.5px; color: var(--text-muted); }
+
+    .segmented { display: flex; align-items: center; background: var(--surface-muted); padding: 3px; border-radius: 8px; border: 1px solid var(--border); gap: 2px; }
+    .segmented button { border: none; background: transparent; color: var(--text-secondary); padding: 5px 12px; border-radius: 6px; font-weight: 600; font-size: 12px; }
+    .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-sm); }
+
+    /* Scenario Bar */
+    .scenario-bar { background: #1e1b4b; color: #e0e7ff; padding: 8px 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
+    .scenario-bar-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .scenario-label { font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px; color: #a5b4fc; }
+    .scenario-pill { background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.18); color: #fff; padding: 4px 10px; font-size: 12px; border-radius: 999px; }
+    .scenario-pill:hover { background: rgb(255 255 255 / 0.22); color: #fff; }
+    .scenario-pill.active { background: #fff; color: #1e1b4b; border-color: #fff; font-weight: 700; }
+
+    .main-wrap { flex: 1; max-width: 1460px; width: 100%; margin: 0 auto; padding: 16px 20px 44px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+    .card-header { padding: 11px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-body { padding: 16px; }
+
+    /* Question Bank Table */
+    .bank-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .bank-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 10px 12px; background: var(--surface-muted); border-bottom: 1px solid var(--border); }
+    .bank-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .bank-row-case { background: #fafbff; cursor: pointer; }
+    .bank-row-case:hover { background: #eef2ff; }
+    .bank-row-child { background: #ffffff; }
+    .bank-row-child td:first-child { padding-left: 34px; border-left: 3px solid var(--accent); }
+    .bank-search-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border); background: #fafbfd; }
+
+    /* Editor Top Bar & Case Summary */
+    .editor-topbar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; box-shadow: var(--shadow-sm); }
+    .case-strip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 9px 14px; background: #eef2ff; border-bottom: 1px solid var(--accent-border); }
+    .case-q-pill { padding: 4px 10px; font-size: 12px; font-weight: 600; border-radius: 999px; border: 1px solid var(--accent-border); background: #fff; color: var(--text-secondary); }
+    .case-q-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* Split Workspace + Collapse Rail */
+    .workspace-collapsed { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .collapsed-rail { background: #fafbff; border: 1px solid var(--accent-border); border-radius: var(--radius); padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 10px; position: sticky; top: 70px; }
+    .collapsed-rail-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+    .workspace-split { display: flex; align-items: stretch; min-height: 640px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; }
+    .split-left { width: 44%; min-width: 280px; max-width: 64%; display: flex; flex-direction: column; background: #fafbfd; border-right: 1px solid var(--border); }
+    .split-right { flex: 1; min-width: 360px; display: flex; flex-direction: column; background: var(--surface); }
+
+    /* Tablist */
+    .tablist { display: flex; align-items: center; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--border); background: var(--surface); padding: 0 10px; }
+    .tablist [role="tab"] { position: relative; border: none; background: transparent; border-radius: 0; padding: 10px 11px; color: var(--text-secondary); font-weight: 500; font-size: 12px; flex: none; white-space: nowrap; }
+    .tablist [role="tab"][aria-selected="true"] { color: var(--accent); }
+    .tablist [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; border-block-end: 3px solid var(--accent); }
+
+    /* RTE & Choices */
+    .optional-q-title { width: 100%; border: 1px solid transparent; border-bottom: 1px dashed var(--border); background: transparent; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text); padding: 5px 8px; margin-bottom: 10px; }
+    .optional-q-title:focus { outline: none; background: #fff; border-color: var(--accent); border-bottom-style: solid; }
+    .rte-shell { border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface); }
+    .rte-toolbar { background: var(--surface-muted); border-bottom: 1px solid var(--border); padding: 5px 8px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .rte-toolbar button { border-color: transparent; background: transparent; padding: 3px 7px; font-size: 12px; color: var(--text-secondary); }
+    .rte-editor { min-height: 95px; padding: 11px 13px; outline: none; font-size: 14px; line-height: 1.55; }
+
+    .choice-row { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 7px; background: #fff; }
+    .choice-row.correct { border-color: var(--success-border); background: var(--success-soft); }
+    .choice-letter { width: 23px; height: 23px; border-radius: 50%; background: var(--surface-muted); color: var(--text-secondary); font-weight: 700; font-size: 11.5px; display: grid; place-items: center; flex-shrink: 0; }
+    .choice-row.correct .choice-letter { background: var(--success); color: #fff; }
+
+    .clinical-table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }
+    .clinical-table th, .clinical-table td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; }
+    .clinical-table th { background: var(--surface-muted); font-weight: 600; color: var(--text-secondary); }
+    .flag-high { color: var(--danger); font-weight: 700; }
+    .flag-low { color: #0369a1; font-weight: 700; }
+
+    /* Bottom Stack */
+    .bottom-stack { margin-top: 16px; display: flex; flex-direction: column; gap: 11px; }
+    .scoring-card { border: 1.5px solid var(--accent-border); background: #f8faff; border-radius: var(--radius); padding: 12px 14px; }
+    .scoring-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 8px; }
+    .accordion-card { border: 1px solid var(--border); border-radius: var(--radius); background: #fff; overflow: hidden; }
+    .accordion-head { width: 100%; border: none; background: #fafbfd; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border-radius: 0; text-align: left; }
+    .accordion-body { padding: 14px; border-top: 1px solid var(--border); }
+    .metrics-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 9px; margin-bottom: 12px; }
+    .kpi-box { padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; }
+    .kpi-box.warn { border-color: var(--warning-border); background: var(--warning-soft); }
+    .kpi-label { font-size: 10.5px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; }
+    .kpi-val { font-size: 17px; font-weight: 700; }
+
+    /* Dialogs */
+    dialog { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-shadow: var(--shadow-lg); background: var(--surface); color: var(--text); }
+    dialog::backdrop { background: rgb(15 23 42 / 0.55); backdrop-filter: blur(2px); }
+    .dialog-head { padding: 15px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .dialog-head h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .dialog-body { padding: 16px 18px; overflow-y: auto; max-height: 68vh; }
+    .dialog-foot { padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface-muted); display: flex; justify-content: flex-end; gap: 8px; }
+    .picker-item { border: 1px solid var(--border); border-radius: 8px; padding: 11px 13px; margin-bottom: 9px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; }
+    .picker-item.locked { background: #f8fafc; opacity: 0.8; }
+
+    /* Student Preview */
+    .student-frame { margin: 0 auto; width: 100%; transition: max-width 0.25s; }
+    .student-frame.ipad { max-width: 860px; }
+    .student-bar { background: #0f172a; color: #fff; padding: 10px 18px; border-radius: var(--radius) var(--radius) 0 0; display: flex; align-items: center; justify-content: space-between; font-size: 13px; flex-wrap: wrap; gap: 8px; }
+    .student-choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 13px; border: 1.5px solid var(--border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; background: #fff; }
+
+    .toast-region { position: fixed; bottom: 20px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+    .toast { background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 12.5px; box-shadow: var(--shadow-lg); max-width: 460px; }
+
+    .field-label { display: block; font-size: 11px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+    .text-input { width: 100%; padding: 6px 9px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: 13px; font-family: inherit; background: #fff; }
+    .text-xs { font-size: 11.5px; color: var(--text-muted); }
+    .flex { display: flex; } .items-center { align-items: center; } .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 8px; } .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; } .mb-2 { margin-bottom: 8px; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 940px) {
+      .workspace-split, .workspace-collapsed { flex-direction: column; grid-template-columns: 1fr; }
+      .split-left { width: 100%; max-width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">CS</div>
+      <div>
+        <div class="brand-title">Case Study Authoring, Question Bank &amp; Edge Cases</div>
+        <div class="brand-sub">Built on Zero-Right-Sidebar Admin IA · Auto-Merge Attachments · Unlink Safeguards · Dual Metrics · Scoring</div>
+      </div>
+    </div>
+    <div class="segmented" role="group" aria-label="Workspace View">
+      <button type="button" id="nav-bank" aria-pressed="true">📚 Question Bank</button>
+      <button type="button" id="nav-editor" aria-pressed="false">◫ Case Study Editor</button>
+      <button type="button" id="nav-preview" aria-pressed="false">▶ Student Preview</button>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="segmented hidden" id="vp-toggle">
+        <button type="button" id="vp-desktop" aria-pressed="true">🖥 Desktop</button>
+        <button type="button" id="vp-ipad" aria-pressed="false">📱 iPad (860px)</button>
+      </div>
+      <button type="button" class="btn-soft btn-sm" id="btn-save">Save</button>
+    </div>
+  </header>
+
+  <div class="scenario-bar" role="region" aria-label="Edge Case Walkthrough Shortcuts">
+    <div class="scenario-bar-left">
+      <span class="scenario-label">Test Edge Cases:</span>
+      <button type="button" class="scenario-pill active" id="sc-bank">1. 📚 Bank Display &amp; Reuse Lock</button>
+      <button type="button" class="scenario-pill" id="sc-add-att">2. 📎 Auto-Add Attachment from Bank</button>
+      <button type="button" class="scenario-pill" id="sc-6tab">3. ⚠ 6-Tab Limit Conflict</button>
+      <button type="button" class="scenario-pill" id="sc-remove">4. ✂ Remove / Unlink Safeguard</button>
+      <button type="button" class="scenario-pill" id="sc-preview">5. 🔒 Forward-Only Student Lock</button>
+    </div>
+  </div>
+
+  <main class="main-wrap">
+    <section id="view-bank"></section>
+    <section id="view-editor" class="hidden"></section>
+    <section id="view-preview" class="hidden"></section>
+  </main>
+
+  <!-- Modal: Add Existing Question from Bank (Tests Auto-Add Attachment, Duplicate Dedupe, Locked Child, & 6-Tab Conflict) -->
+  <dialog id="dialog-add-bank" aria-labelledby="dlg-bank-title">
+    <div class="dialog-head">
+      <h1 id="dlg-bank-title">+ Add Existing Question from Bank</h1>
+      <button type="button" class="btn-ghost btn-sm" data-close-dialog="dialog-add-bank">✕</button>
+    </div>
+    <div class="dialog-body" id="bank-picker-list"></div>
+    <div class="dialog-foot"><button type="button" data-close-dialog="dialog-add-bank">Close</button></div>
+  </dialog>
+
+  <!-- Modal: 6-Tab Limit Attachment Conflict -->
+  <dialog id="dialog-tab-conflict" aria-labelledby="dlg-conf-title">
+    <div class="dialog-head">
+      <h1 id="dlg-conf-title">⚠ Shared Side View at 6-Tab Maximum</h1>
+      <button type="button" class="btn-ghost btn-sm" data-close-dialog="dialog-tab-conflict">✕</button>
+    </div>
+    <div class="dialog-body" id="tab-conflict-body"></div>
+  </dialog>
+
+  <!-- Modal: Remove Child Question (Unlink w/ Copy Side View vs Blocked Delete) -->
+  <dialog id="dialog-remove-q" aria-labelledby="dlg-rem-title">
+    <div class="dialog-head">
+      <h1 id="dlg-rem-title">Remove Question from Case Study</h1>
+      <button type="button" class="btn-ghost btn-sm" data-close-dialog="dialog-remove-q">✕</button>
+    </div>
+    <div class="dialog-body" id="remove-q-body"></div>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+  <script>
+    const MAX_SIDE_TABS = 6;
+
+    const state = {
+      view: 'bank', // 'bank' | 'editor' | 'preview'
+      viewport: 'desktop',
+      bankExpanded: true,
+      bankSearch: '',
+      sideCollapsed: false,
+      metricsExpanded: false,
+      pendingImportQ: null,
+      studentMaxReached: 0,
+      caseStudy: {
+        id: 'CS-101',
+        title: '58yo Acute Hypovolemia & AKI — Unfolding Clinical Case',
+        folder: 'Med-Surg II / Fluid & Electrolytes',
+        ready: true,
+        forwardOnly: true,
+        useCustomWeight: false,
+        customWeight: 10,
+        activeIdx: 0,
+        aggMetrics: { attempts: 142, avgScorePct: 69, avgTime: '5m 42s' },
+        sideView: {
+          activeTabId: 'cs-t1',
+          tabs: [
+            { id: 'cs-t1', title: 'Admission Note', type: 'rich', unlockAt: 1, html: '<p><strong>08:00:</strong> 58 y/o female admitted with 3 days of severe watery diarrhea and dizziness upon standing. Home meds: Lisinopril 20 mg daily, Hydrochlorothiazide 25 mg daily.</p>' },
+            { id: 'cs-t2', title: 'Vital Signs', type: 'rich', unlockAt: 1, html: '<table class="clinical-table"><thead><tr><th>Time</th><th>BP (Supine→Stand)</th><th>HR</th><th>SpO<sub>2</sub></th></tr></thead><tbody><tr><td>09:00</td><td class="flag-low">104/66 → 82/50</td><td class="flag-high">116 bpm</td><td>97% RA</td></tr></tbody></table>' },
+            { id: 'cs-t3', title: 'STAT Labs (10:15)', type: 'rich', unlockAt: 2, html: '<table class="clinical-table"><thead><tr><th>Lab</th><th>Result</th><th>Ref</th></tr></thead><tbody><tr><td>Potassium (K<sup>+</sup>)</td><td class="flag-low">2.9 mEq/L</td><td>3.5–5.0</td></tr><tr><td>Creatinine</td><td class="flag-high">2.1 mg/dL</td><td>0.6–1.2</td></tr><tr><td>BUN</td><td class="flag-high">38 mg/dL</td><td>7–20</td></tr></tbody></table>' }
+          ]
+        },
+        items: [
+          {
+            id: 'CS-Q1', type: 'MCQ', title: 'Recognize Initial Deficit (2 Tabs Visible)', points: 1, scoringRule: 'All-or-Nothing',
+            attempts: 142, pValue: 0.84, rpb: 0.31, avgTime: '1m 15s', flagged: false,
+            stem: '<p>Reviewing the <strong>Admission Note</strong> and <strong>09:00 Vital Signs</strong> on the left, which initial physiological deficit requires immediate nursing recognition?</p>',
+            choices: [
+              { text: 'Fluid volume overload with hypertensive urgency', correct: false },
+              { text: 'Orthostatic hypotension and compensatory tachycardia from hypovolemia', correct: true },
+              { text: 'Neurogenic shock with bradycardia', correct: false },
+              { text: 'Normal postural hemodynamic response', correct: false }
+            ]
+          },
+          {
+            id: 'CS-Q2', type: 'MSQ', title: 'Priority Actions After STAT Labs Unlock [NEW]', points: 3, scoringRule: 'NGN +/- Partial Credit',
+            attempts: 142, pValue: 0.56, rpb: 0.14, avgTime: '2m 30s', flagged: true, flagReason: 'Low discrimination (rpb 0.14); Option D selected by 0%',
+            stem: '<p>Notice the newly unlocked <strong>STAT Labs (10:15) [NEW]</strong> tab on the left! Select the <strong>3</strong> priority nursing actions based on these new lab results.</p>',
+            choices: [
+              { text: 'Question scheduled Hydrochlorothiazide 25 mg PO (K⁺ 2.9 mEq/L)', correct: true },
+              { text: 'Initiate continuous cardiac telemetry monitoring for hypokalemia', correct: true },
+              { text: 'Administer prescribed 0.9% Sodium Chloride IV bolus & monitor urine output', correct: true },
+              { text: 'Administer potassium chloride 40 mEq IV push rapidly', correct: false }
+            ]
+          },
+          {
+            id: 'CS-Q3', type: 'Match', title: 'Medication Safety & MAR Evaluation', points: 3, scoringRule: '0/1 Polytomous',
+            attempts: 142, pValue: 0.72, rpb: 0.28, avgTime: '1m 57s', flagged: false,
+            stem: '<p>Match each medication on the client’s chart to the nurse’s priority clinical action.</p>',
+            choices: [
+              { text: 'Hydrochlorothiazide 25 mg → Hold & notify provider (worsens hypokalemia)', correct: true },
+              { text: 'Lisinopril 20 mg → Hold & clarify (hypotension 82/50 & AKI Cr 2.1)', correct: true },
+              { text: '0.9% Sodium Chloride IV → Administer to restore intravascular volume', correct: true }
+            ]
+          }
+        ]
+      },
+      // Standalone items in the Question Bank (available for + Add from Bank)
+      bankStandalone: [
+        {
+          id: 'Q-412', type: 'MCQ', title: 'Acute Kidney Injury — Urinalysis & Fractional Excretion', points: 1, scoringRule: 'All-or-Nothing',
+          attempts: 0, folder: 'Med-Surg II / Renal', ready: true, linkedCase: null,
+          attachment: { title: 'Renal_Labs.pdf', type: 'rich', html: '<p><strong>📄 Renal_Labs.pdf (Auto-Imported from Q-412):</strong> Urine Na⁺ 12 mEq/L, FENa &lt; 1%, Urine Osmolality 620 mOsm/kg — consistent with <strong>prerenal AKI</strong>.</p>' },
+          stem: '<p>Based on the newly attached <strong>Renal_Labs.pdf</strong> on the left, which classification of acute kidney injury is most consistent with these findings?</p>',
+          choices: [{ text: 'Prerenal AKI secondary to volume depletion', correct: true }, { text: 'Intrinsic acute tubular necrosis (ATN)', correct: false }, { text: 'Postrenal urinary tract obstruction', correct: false }]
+        },
+        {
+          id: 'Q-418', type: 'MSQ', title: 'Vital Signs Reassessment (Has Duplicate "Vital Signs" Tab)', points: 2, scoringRule: 'NGN +/- Partial Credit',
+          attempts: 0, folder: 'Med-Surg II / Fluid & Electrolytes', ready: true, linkedCase: null,
+          attachment: { title: 'Vital Signs', type: 'rich', html: '<p>Duplicate Vital Signs table.</p>' },
+          stem: '<p>Which reassessment findings indicate effective response to 0.9% Sodium Chloride fluid resuscitation? Select all that apply.</p>',
+          choices: [{ text: 'Urine output increases to ≥ 30 mL/hr', correct: true }, { text: 'Heart rate decreases from 116 to 88 bpm', correct: true }, { text: 'Orthostatic BP drop worsens', correct: false }]
+        },
+        {
+          id: 'Q-425', type: 'Short Answer', title: 'Calculate 4-Hour IV Fluid Maintenance Rate', points: 1, scoringRule: 'Exact / Tolerance',
+          attempts: 0, folder: 'Pharmacology / Dosage', ready: true, linkedCase: null,
+          attachment: null,
+          stem: '<p>The provider orders 1,000 mL of 0.9% Sodium Chloride IV over 4 hours. Set the IV pump rate in mL/hr.</p>',
+          choices: [{ text: '250 mL/hr', correct: true }]
+        },
+        {
+          id: 'Q-909', type: 'MCQ', title: 'Sepsis Lactate Clearance Check (Already in CS-204)', points: 1, scoringRule: 'All-or-Nothing',
+          attempts: 64, folder: 'Med-Surg II / Sepsis', ready: true, linkedCase: 'CS-204',
+          attachment: null,
+          stem: '<p>Which lactate trend indicates adequate tissue perfusion response to sepsis bundle therapy?</p>',
+          choices: [{ text: 'Decrease from 4.4 to 1.8 mmol/L', correct: true }, { text: 'Increase to 5.2 mmol/L', correct: false }]
+        }
+      ]
+    };
+
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    function showToast(msg) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; $('#toast-region').appendChild(el); setTimeout(() => el.remove(), 3400); }
+    function openDialog(id) { const d = document.getElementById(id); if (d && !d.open) d.showModal(); }
+    function closeDialog(id) { const d = document.getElementById(id); if (d && d.open) d.close(); }
+    function getCaseTotalPts() { return state.caseStudy.items.reduce((s, q) => s + (Number(q.points) || 0), 0); }
+
+    function setView(v) {
+      state.view = v;
+      $('#view-bank').classList.toggle('hidden', v !== 'bank');
+      $('#view-editor').classList.toggle('hidden', v !== 'editor');
+      $('#view-preview').classList.toggle('hidden', v !== 'preview');
+      $('#nav-bank').setAttribute('aria-pressed', v === 'bank');
+      $('#nav-editor').setAttribute('aria-pressed', v === 'editor');
+      $('#nav-preview').setAttribute('aria-pressed', v === 'preview');
+      $('#vp-toggle').classList.toggle('hidden', v !== 'preview');
+      if (v === 'bank') renderBank();
+      else if (v === 'editor') renderEditor();
+      else renderPreview();
+    }
+
+    /* ================= 1. QUESTION BANK VIEW ================= */
+    function renderBank() {
+      const cs = state.caseStudy;
+      const totalPts = cs.useCustomWeight ? cs.customWeight : getCaseTotalPts();
+      const flaggedItems = cs.items.filter(i => i.flagged);
+      const q = state.bankSearch.toLowerCase();
+      const childMatches = cs.items.some(i => i.title.toLowerCase().includes(q) || i.id.toLowerCase().includes(q));
+      const caseMatches = !q || cs.title.toLowerCase().includes(q) || cs.id.toLowerCase().includes(q) || childMatches;
+      const expanded = state.bankExpanded || (q && childMatches);
+
+      $('#view-bank').innerHTML = `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <strong>📚 Question Bank — Case Study Container &amp; Standalone Items</strong>
+              <div class="text-xs">Case Studies render as a single expandable container row. Linked child items cannot be picked standalone (use <em>Duplicate as Standalone</em> instead).</div>
+            </div>
+            <button type="button" class="btn-primary btn-sm" id="btn-bank-open-cs">◫ Open Case Study Editor →</button>
+          </div>
+          <div class="bank-search-bar">
+            <input type="text" id="bank-search-inp" class="text-input" style="max-width:340px;" value="${state.bankSearch.replace(/"/g, '&quot;')}" placeholder="Search Case Studies, child Qs, or standalone items…" />
+            <span class="text-xs">Try searching <code>CS-Q2</code> to see auto-expansion!</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="bank-table">
+              <thead><tr><th>Item / Title</th><th>Type &amp; Structure</th><th>Points</th><th>Metrics</th><th>Status &amp; Actions</th></tr></thead>
+              <tbody>
+                ${caseMatches ? `
+                  <tr class="bank-row-case" id="bank-cs-row">
+                    <td>
+                      <div class="flex items-center gap-2">
+                        <span style="font-size:12px;">${expanded ? '▾' : '▸'}</span>
+                        <span class="badge badge-indigo">◫ Case Study</span>
+                        <strong>${cs.title}</strong>
+                        <span class="badge badge-slate">${cs.id}</span>
+                      </div>
+                      <div class="text-xs" style="margin-left:20px;margin-top:2px;">📁 ${cs.folder} · ${cs.sideView.tabs.length} Shared Side View Tabs · ${cs.forwardOnly ? '🔒 Forward-Only Lock ON' : 'Backtracking Allowed'}</div>
+                    </td>
+                    <td><strong>${cs.items.length} items</strong><div class="text-xs">${cs.items.map(i => i.type).join(' · ')}</div></td>
+                    <td><strong>${totalPts} pts</strong>${cs.useCustomWeight ? '<div class="text-xs">Scaled weight</div>' : '<div class="text-xs">Sum of children</div>'}</td>
+                    <td>
+                      <div><strong>${cs.aggMetrics.attempts}</strong> attempts · Avg <strong>${cs.aggMetrics.avgScorePct}%</strong></div>
+                      ${flaggedItems.length ? `<button type="button" class="btn-amber btn-xs mt-2" id="btn-bank-jump-flag">⚠ ${flaggedItems.length} flagged (${flaggedItems[0].id} rpb ${flaggedItems[0].rpb}) →</button>` : '<span class="badge badge-green">All Healthy</span>'}
+                    </td>
+                    <td><button type="button" class="btn-soft btn-xs" id="btn-edit-cs-row">Edit Case Study</button></td>
+                  </tr>
+                  ${expanded ? cs.items.map((child, idx) => `
+                    <tr class="bank-row-child">
+                      <td>
+                        <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+                          <span class="badge badge-slate">Q${idx + 1} · ${child.id}</span>
+                          <strong>${child.title}</strong>
+                        </div>
+                        <div class="text-xs" style="margin-top:2px;">🔒 Linked to ${cs.id} — cannot be added standalone to another exam</div>
+                      </td>
+                      <td><span class="badge badge-slate">${child.type}</span></td>
+                      <td>${child.points} pt(s)<div class="text-xs">${child.scoringRule}</div></td>
+                      <td>${child.attempts ? `p=${child.pValue} · rpb <strong style="${child.flagged ? 'color:var(--danger);' : ''}">${child.rpb}</strong>` : '<span class="text-xs">New (0 attempts)</span>'}</td>
+                      <td>
+                        <div class="flex gap-2">
+                          <button type="button" class="btn-xs" data-bank-edit-child="${idx}">Open Q${idx + 1}</button>
+                          <button type="button" class="btn-soft btn-xs" data-bank-clone-child="${idx}" title="Creates an independent standalone copy with visible Side View tabs & 0 attempts">⧉ Duplicate as Standalone</button>
+                        </div>
+                      </td>
+                    </tr>`).join('') : ''}` : ''}
+
+                ${state.bankStandalone.filter(s => !q || s.title.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)).map(s => `
+                  <tr>
+                    <td>
+                      <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+                        <span class="badge badge-slate">Standalone</span>
+                        <strong>${s.title}</strong>
+                        <span class="badge badge-slate">${s.id}</span>
+                        ${s.linkedCase ? `<span class="badge badge-amber">🔒 Linked to ${s.linkedCase}</span>` : ''}
+                      </div>
+                      <div class="text-xs" style="margin-top:2px;">📁 ${s.folder}${s.attachment ? ` · 📎 Has attachment: <strong>${s.attachment.title}</strong>` : ''}</div>
+                    </td>
+                    <td><span class="badge badge-slate">${s.type}</span></td>
+                    <td>${s.points} pt(s)</td>
+                    <td><span class="text-xs">${s.attempts ? `${s.attempts} attempts` : '0 attempts (New)'}</span></td>
+                    <td><span class="text-xs">${s.linkedCase ? 'Locked to ' + s.linkedCase : 'Available to add to Case Study'}</span></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+
+      $('#bank-search-inp').oninput = (e) => { state.bankSearch = e.target.value; renderBank(); };
+      $('#btn-bank-open-cs').onclick = () => setView('editor');
+      $('#btn-edit-cs-row')?.addEventListener('click', (e) => { e.stopPropagation(); setView('editor'); });
+      $('#bank-cs-row')?.addEventListener('click', () => { state.bankExpanded = !state.bankExpanded; renderBank(); });
+      $('#btn-bank-jump-flag')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fi = cs.items.findIndex(x => x.flagged);
+        if (fi >= 0) { cs.activeIdx = fi; state.metricsExpanded = true; setView('editor'); }
+      });
+      $$('[data-bank-edit-child]').forEach(b => b.onclick = () => { cs.activeIdx = Number(b.dataset.bankEditChild); setView('editor'); });
+      $$('[data-bank-clone-child]').forEach(b => b.onclick = () => {
+        const idx = Number(b.dataset.bankCloneChild), orig = cs.items[idx];
+        const visTabs = cs.sideView.tabs.filter(t => (t.unlockAt || 1) <= idx + 1);
+        const cloneId = 'Q-CLONE-' + Math.floor(100 + Math.random() * 899);
+        state.bankStandalone.unshift({
+          id: cloneId, type: orig.type, title: `${orig.title} (Standalone Copy)`, points: orig.points,
+          scoringRule: orig.scoringRule, attempts: 0, folder: cs.folder, ready: false, linkedCase: null,
+          attachment: visTabs.length ? { title: `${visTabs.length} copied Side View tab(s)`, type: 'rich', html: visTabs[0].html } : null,
+          stem: orig.stem, choices: JSON.parse(JSON.stringify(orig.choices))
+        });
+        renderBank();
+        showToast(`Duplicated ${orig.id} as standalone "${cloneId}" (0 attempts · copied ${visTabs.length} visible Side View tab(s))`);
+      });
+    }
+
+    /* ================= 2. CASE STUDY EDITOR (BUILT ON ADMIN UI) ================= */
+    function renderEditor() {
+      const cs = state.caseStudy, sv = cs.sideView;
+      if (cs.activeIdx >= cs.items.length) cs.activeIdx = Math.max(0, cs.items.length - 1);
+      const q = cs.items[cs.activeIdx];
+      const sumPts = getCaseTotalPts();
+      const displayPts = cs.useCustomWeight ? `${cs.customWeight} pts (scaled from ${sumPts})` : `${sumPts} pts (Sum)`;
+      const activeTab = sv.tabs.find(t => t.id === sv.activeTabId) || sv.tabs[0];
+      if (activeTab) sv.activeTabId = activeTab.id;
+      const atTabLimit = sv.tabs.length >= MAX_SIDE_TABS;
+
+      const oneItemWarning = cs.items.length === 1 ? `
+        <div style="padding:9px 14px;background:var(--warning-soft);border-bottom:1px solid var(--warning-border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;">
+          <span>⚠ Only <strong>1 item</strong> remains in this Case Study. Add another item or convert back to Standalone.</span>
+          <button type="button" class="btn-amber btn-xs" id="btn-convert-standalone">Convert Back to Standalone</button>
+        </div>` : '';
+
+      const caseStripHtml = `
+        <div class="case-strip">
+          <span class="text-xs" style="font-weight:700;color:var(--accent);">CASE SEQUENCE (${cs.items.length}/10):</span>
+          ${cs.items.map((item, idx) => `
+            <button type="button" class="case-q-pill ${idx === cs.activeIdx ? 'active' : ''}" data-cs-idx="${idx}">
+              Q${idx + 1} · ${item.type} (${item.points}p)${item.flagged ? ' ⚠' : ''}
+            </button>`).join('')}
+          <button type="button" class="btn-soft btn-xs" id="btn-cs-new-q">+ New Q</button>
+          <button type="button" class="btn-primary btn-xs" id="btn-cs-add-bank">+ Add from Bank</button>
+          <div style="margin-left:auto;display:flex;gap:4px;">
+            <button type="button" class="btn-xs" id="btn-q-left" ${cs.activeIdx === 0 ? 'disabled' : ''} title="Move earlier">←</button>
+            <button type="button" class="btn-xs" id="btn-q-right" ${cs.activeIdx === cs.items.length - 1 ? 'disabled' : ''} title="Move later">→</button>
+            <button type="button" class="btn-danger btn-xs" id="btn-cs-remove-q">Remove Q${cs.activeIdx + 1}</button>
+          </div>
+        </div>${oneItemWarning}`;
+
+      const rightPaneHtml = `
+        <div class="card-body" style="flex:1;overflow-y:auto;">
+          <div class="flex items-center justify-between mb-2" style="flex-wrap:wrap;gap:8px;">
+            <div class="flex items-center gap-2">
+              <span class="badge badge-indigo">Q${cs.activeIdx + 1} of ${cs.items.length} · ${q.type}</span>
+              <span class="badge badge-slate">${q.id}</span>
+              ${q.flagged ? `<button type="button" class="btn-amber btn-xs" id="btn-open-q-metrics">⚠ ${q.flagReason} · Review ↓</button>` : ''}
+            </div>
+            <button type="button" class="btn-soft btn-xs" id="btn-dup-cur-standalone">⧉ Duplicate Q${cs.activeIdx + 1} as Standalone</button>
+          </div>
+
+          <input type="text" id="q-title-inp" class="optional-q-title" value="${q.title.replace(/"/g, '&quot;')}" />
+          <div class="rte-shell mb-2">
+            <div class="rte-toolbar">
+              <button type="button" data-cmd="bold"><strong>B</strong></button>
+              <button type="button" data-cmd="italic"><em>I</em></button>
+              <button type="button" data-cmd="underline"><u>U</u></button>
+              <span class="text-xs" style="margin-left:auto;">Edit stem for Q${cs.activeIdx + 1}</span>
+            </div>
+            <div class="rte-editor" id="q-stem-rte" contenteditable="true">${q.stem}</div>
+          </div>
+
+          <span class="field-label mt-3">Answer Key (${q.type})</span>
+          ${q.choices.map((c, i) => `
+            <div class="choice-row ${c.correct ? 'correct' : ''}">
+              <span class="choice-letter">${String.fromCharCode(65 + i)}</span>
+              <input class="text-input" style="border:none;background:transparent;padding:2px;" data-ch-txt="${i}" value="${c.text.replace(/"/g, '&quot;')}" />
+              ${c.correct ? '<span class="badge badge-green">Correct</span>' : ''}
+            </div>`).join('')}
+
+          <div class="bottom-stack">
+            <!-- Scoring Logic: Child + Case Study Total + Forward-Only Lock -->
+            <div class="scoring-card">
+              <div class="flex items-center justify-between" style="flex-wrap:wrap;gap:8px;">
+                <div class="flex items-center gap-2"><strong style="font-size:13px;">⚖️ Scoring &amp; Navigation</strong><span class="badge badge-indigo">Case Total: ${displayPts}</span></div>
+                <label class="flex items-center gap-2 text-xs" style="cursor:pointer;font-weight:600;color:var(--accent);">
+                  <input type="checkbox" id="cs-fwd-lock" ${cs.forwardOnly ? 'checked' : ''} /> 🔒 Lock Forward-Only Navigation (No Backtracking)
+                </label>
+              </div>
+              <div class="scoring-grid">
+                <div><label class="field-label">Q${cs.activeIdx + 1} Points</label><input type="number" id="q-pts-inp" class="text-input" min="0" step="0.5" value="${q.points}" /></div>
+                <div><label class="field-label">Q${cs.activeIdx + 1} Scoring Rule</label>
+                  <select id="q-rule-sel" class="text-input">
+                    <option ${q.scoringRule === 'All-or-Nothing' ? 'selected' : ''}>All-or-Nothing</option>
+                    <option ${q.scoringRule === 'NGN +/- Partial Credit' ? 'selected' : ''}>NGN +/- Partial Credit</option>
+                    <option ${q.scoringRule === '0/1 Polytomous' ? 'selected' : ''}>0/1 Polytomous</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Case Exam Scaling</label>
+                  <div class="flex items-center gap-2">
+                    <input type="checkbox" id="cs-scale-chk" ${cs.useCustomWeight ? 'checked' : ''} />
+                    <input type="number" id="cs-scale-val" class="text-input" style="width:72px;" value="${cs.customWeight}" ${cs.useCustomWeight ? '' : 'disabled'} />
+                    <span class="text-xs">pts</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dual-Level Metrics Card -->
+            <div class="accordion-card" id="metrics-card">
+              <button type="button" class="accordion-head" id="btn-toggle-metrics">
+                <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+                  <strong style="font-size:12.5px;">📈 Dual-Level Metrics</strong>
+                  <span class="badge badge-slate">Case Avg: ${cs.aggMetrics.avgScorePct}% (${cs.aggMetrics.attempts} attempts)</span>
+                  ${q.attempts ? `<span class="badge ${q.flagged ? 'badge-amber' : 'badge-green'}">Q${cs.activeIdx + 1}: p=${q.pValue} · rpb ${q.rpb}</span>` : `<span class="badge badge-slate">Q${cs.activeIdx + 1}: New (0 attempts)</span>`}
+                </div>
+                <span class="text-xs">${state.metricsExpanded ? 'Collapse ▴' : 'Expand ▾'}</span>
+              </button>
+              ${state.metricsExpanded ? `<div class="accordion-body">
+                <div class="metrics-kpi-row">
+                  <div class="kpi-box"><div class="kpi-label">Case Avg Score</div><div class="kpi-val">${cs.aggMetrics.avgScorePct}%</div></div>
+                  <div class="kpi-box"><div class="kpi-label">Case Avg Time</div><div class="kpi-val">${cs.aggMetrics.avgTime}</div></div>
+                  <div class="kpi-box"><div class="kpi-label">Q${cs.activeIdx + 1} Difficulty (p)</div><div class="kpi-val">${q.attempts ? q.pValue : '—'}</div></div>
+                  <div class="kpi-box ${q.flagged ? 'warn' : ''}"><div class="kpi-label">Q${cs.activeIdx + 1} Discrim (rpb)</div><div class="kpi-val">${q.attempts ? q.rpb : '—'}</div></div>
+                </div>
+                <div class="text-xs">Metrics for Q${cs.activeIdx + 1} are isolated to attempts inside <strong>${cs.id}</strong>. Duplicating as standalone starts a fresh 0-attempt cohort.</div>
+              </div>` : ''}
+            </div>
+          </div>
+        </div>`;
+
+      const leftPaneHtml = `
+        <div class="card-header" style="background:#fff;padding:10px 12px;flex-wrap:wrap;gap:6px;">
+          <div class="flex items-center gap-2">
+            <strong>Shared Case Side View</strong>
+            <span class="badge ${atTabLimit ? 'badge-amber' : 'badge-indigo'}">${sv.tabs.length} / ${MAX_SIDE_TABS} tabs</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn-xs" id="btn-add-tab" ${atTabLimit ? 'disabled' : ''}>+ Add Tab</button>
+            <button type="button" class="btn-ghost btn-xs" id="btn-collapse-side">⇤ Collapse</button>
+          </div>
+        </div>
+        <div class="tablist" role="tablist">
+          ${sv.tabs.map(t => `<button type="button" role="tab" aria-selected="${t.id === activeTab.id}" data-tab-id="${t.id}">📝 ${t.title}${(t.unlockAt || 1) > 1 ? ` <span class="badge-new">Q${t.unlockAt}+</span>` : ''}</button>`).join('')}
+        </div>
+        <div style="padding:7px 12px;background:#f1f5f9;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <label class="flex items-center gap-2 text-xs">Visible from:
+            <select id="tab-unlock-sel" style="font-size:11.5px;padding:2px 6px;border:1px solid var(--border-strong);border-radius:5px;background:#fff;">
+              ${cs.items.map((_, idx) => `<option value="${idx + 1}" ${(activeTab.unlockAt || 1) === idx + 1 ? 'selected' : ''}>Q${idx + 1}${idx === 0 ? ' (All Items)' : ' (Unlocks NEW)'}</option>`).join('')}
+            </select>
+          </label>
+          ${sv.tabs.length > 1 ? `<button type="button" class="btn-ghost btn-xs" id="btn-del-tab" style="color:var(--danger);">Delete Tab</button>` : ''}
+        </div>
+        <div style="padding:12px;flex:1;overflow:auto;">
+          <div class="rte-shell"><div class="rte-editor" id="side-tab-rte" contenteditable="true" style="min-height:240px;">${activeTab.html}</div></div>
+        </div>`;
+
+      $('#view-editor').innerHTML = `
+        <div class="editor-topbar">
+          <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+            <span class="badge badge-indigo">◫ Case Study · ${cs.items.length} Items</span>
+            <span class="badge badge-slate">${cs.id}</span>
+            <span class="text-xs">📁 ${cs.folder}</span>
+            <span class="badge badge-green">Total: ${displayPts}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn-xs" id="btn-back-bank">← Question Bank</button>
+            <button type="button" class="btn-primary btn-sm" id="btn-open-preview">▶ Student Preview</button>
+          </div>
+        </div>
+        ${state.sideCollapsed ? `
+          <div class="workspace-collapsed">
+            <aside class="collapsed-rail"><button type="button" class="btn-soft btn-xs" id="btn-expand-side">⇥</button><span class="badge badge-indigo">${sv.tabs.length}</span><span class="collapsed-rail-label">Side View</span></aside>
+            <div class="card" style="overflow:hidden;">${caseStripHtml}${rightPaneHtml}</div>
+          </div>` : `
+          <div class="workspace-split">
+            <div class="split-left">${leftPaneHtml}</div>
+            <div class="split-right">${caseStripHtml}${rightPaneHtml}</div>
+          </div>`}`;
+
+      // Bind Editor Events
+      $('#btn-back-bank').onclick = () => setView('bank');
+      $('#btn-open-preview').onclick = () => { state.studentMaxReached = 0; cs.activeIdx = 0; setView('preview'); };
+      $('#btn-collapse-side')?.addEventListener('click', () => { state.sideCollapsed = true; renderEditor(); });
+      $('#btn-expand-side')?.addEventListener('click', () => { state.sideCollapsed = false; renderEditor(); });
+      $$('[data-tab-id]').forEach(b => b.onclick = () => { sv.activeTabId = b.dataset.tabId; renderEditor(); });
+      $('#tab-unlock-sel')?.addEventListener('change', (e) => {
+        activeTab.unlockAt = Number(e.target.value);
+        if (activeTab.unlockAt > 1 && !cs.forwardOnly) { cs.forwardOnly = true; showToast('Auto-enabled Forward-Only Navigation Lock (tab unlocks after Q1)'); }
+        renderEditor();
+      });
+      $('#side-tab-rte')?.addEventListener('input', (e) => { activeTab.html = e.target.innerHTML; });
+      $('#btn-del-tab')?.addEventListener('click', () => { sv.tabs = sv.tabs.filter(t => t.id !== activeTab.id); sv.activeTabId = sv.tabs[0].id; renderEditor(); });
+      $('#btn-add-tab')?.addEventListener('click', () => {
+        if (sv.tabs.length >= MAX_SIDE_TABS) return;
+        const id = 't-' + Date.now();
+        sv.tabs.push({ id, title: `Clinical Tab ${sv.tabs.length + 1}`, type: 'rich', unlockAt: 1, html: '<p>New clinical reference tab…</p>' });
+        sv.activeTabId = id; renderEditor();
+      });
+
+      $$('[data-cs-idx]').forEach(b => b.onclick = () => { cs.activeIdx = Number(b.dataset.csIdx); renderEditor(); });
+      $('#btn-cs-new-q').onclick = () => {
+        if (cs.items.length >= 10) { showToast('Maximum 10 items per Case Study.'); return; }
+        const n = cs.items.length + 1;
+        cs.items.push({ id: `CS-Q${n}`, type: 'MCQ', title: `New Clinical Question ${n}`, points: 1, scoringRule: 'All-or-Nothing', attempts: 0, flagged: false, stem: '<p>Enter question stem referencing the shared Side View…</p>', choices: [{ text: 'Option A', correct: true }, { text: 'Option B', correct: false }] });
+        cs.activeIdx = cs.items.length - 1; renderEditor(); showToast(`Added new blank child item Q${n}`);
+      };
+      $('#btn-cs-add-bank').onclick = openAddFromBankModal;
+      $('#btn-cs-remove-q').onclick = openRemoveModal;
+      $('#btn-q-left')?.addEventListener('click', () => {
+        if (cs.activeIdx === 0) return;
+        const i = cs.activeIdx; [cs.items[i - 1], cs.items[i]] = [cs.items[i], cs.items[i - 1]]; cs.activeIdx = i - 1;
+        renderEditor(); if (q.attempts > 0) showToast('⚠ Note: Reordering administered items may affect longitudinal p-value comparisons.');
+      });
+      $('#btn-q-right')?.addEventListener('click', () => {
+        if (cs.activeIdx >= cs.items.length - 1) return;
+        const i = cs.activeIdx; [cs.items[i + 1], cs.items[i]] = [cs.items[i], cs.items[i + 1]]; cs.activeIdx = i + 1;
+        renderEditor(); if (q.attempts > 0) showToast('⚠ Note: Reordering administered items may affect longitudinal p-value comparisons.');
+      });
+      $('#btn-convert-standalone')?.addEventListener('click', () => { showToast('Converted back to Standalone Question (all Side View tabs preserved).'); setView('bank'); });
+      $('#btn-dup-cur-standalone').onclick = () => {
+        const visTabs = sv.tabs.filter(t => (t.unlockAt || 1) <= cs.activeIdx + 1);
+        const cid = 'Q-CLONE-' + Math.floor(100 + Math.random() * 899);
+        state.bankStandalone.unshift({ id: cid, type: q.type, title: `${q.title} (Standalone Copy)`, points: q.points, scoringRule: q.scoringRule, attempts: 0, folder: cs.folder, ready: false, linkedCase: null, attachment: { title: `${visTabs.length} copied tabs`, type: 'rich', html: visTabs[0]?.html || '' }, stem: q.stem, choices: JSON.parse(JSON.stringify(q.choices)) });
+        showToast(`Created standalone copy "${cid}" in Question Bank (0 attempts, copied ${visTabs.length} visible tabs)`);
+      };
+
+      $('#q-title-inp').oninput = (e) => { q.title = e.target.value; };
+      $('#q-stem-rte').oninput = (e) => { q.stem = e.target.innerHTML; };
+      $$('[data-ch-txt]').forEach(i => i.oninput = () => { q.choices[Number(i.dataset.chTxt)].text = i.value; });
+      $('#q-pts-inp').oninput = (e) => { q.points = Number(e.target.value) || 0; renderEditor(); };
+      $('#q-rule-sel').onchange = (e) => { q.scoringRule = e.target.value; };
+      $('#cs-fwd-lock').onchange = (e) => { cs.forwardOnly = e.target.checked; };
+      $('#cs-scale-chk').onchange = (e) => { cs.useCustomWeight = e.target.checked; renderEditor(); };
+      $('#cs-scale-val').oninput = (e) => { cs.customWeight = Number(e.target.value) || 1; renderEditor(); };
+      $('#btn-toggle-metrics').onclick = () => { state.metricsExpanded = !state.metricsExpanded; renderEditor(); };
+      $('#btn-open-q-metrics')?.addEventListener('click', () => { state.metricsExpanded = true; renderEditor(); $('#metrics-card')?.scrollIntoView({ behavior: 'smooth' }); });
+    }
+
+    /* ================= EDGE CASE MODALS ================= */
+    function openAddFromBankModal() {
+      const list = $('#bank-picker-list');
+      list.innerHTML = `<p class="text-xs" style="margin-top:0;">If an imported question has its own attachment, it is <strong>auto-added</strong> as a tab in Shared Side View (unlocking at the new question's position) with automatic duplicate &amp; 6-tab conflict handling.</p>` +
+        state.bankStandalone.map((item, i) => `
+          <div class="picker-item ${item.linkedCase ? 'locked' : ''}">
+            <div>
+              <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+                <span class="badge badge-slate">${item.id} · ${item.type}</span>
+                <strong>${item.title}</strong>
+              </div>
+              <div class="text-xs mt-2">
+                ${item.linkedCase ? `🔒 Already linked to <strong>${item.linkedCase}</strong> — cannot link directly.` : ''}
+                ${item.attachment ? `📎 Carries attachment: <strong>${item.attachment.title}</strong>` : 'No separate attachment'}
+              </div>
+            </div>
+            <div>
+              ${item.linkedCase
+                ? `<button type="button" class="btn-soft btn-xs" data-pick-clone="${i}">⧉ Clone &amp; Add</button>`
+                : `<button type="button" class="btn-primary btn-xs" data-pick-add="${i}">+ Add to Case</button>`}
+            </div>
+          </div>`).join('');
+
+      $$('[data-pick-add]', list).forEach(b => b.onclick = () => importBankItem(Number(b.dataset.pickAdd), false));
+      $$('[data-pick-clone]', list).forEach(b => b.onclick = () => importBankItem(Number(b.dataset.pickClone), true));
+      openDialog('dialog-add-bank');
+    }
+
+    function importBankItem(idx, isClone) {
+      const cs = state.caseStudy, sv = cs.sideView;
+      const src = state.bankStandalone[idx];
+      const newPos = cs.items.length + 1;
+
+      // Check 6-tab conflict if item has a non-duplicate attachment
+      if (src.attachment) {
+        const isDup = sv.tabs.some(t => t.title.toLowerCase() === src.attachment.title.toLowerCase());
+        if (!isDup && sv.tabs.length >= MAX_SIDE_TABS) {
+          state.pendingImportQ = { idx, isClone };
+          closeDialog('dialog-add-bank');
+          openTabConflictModal(src, newPos);
+          return;
+        }
+      }
+      finalizeImport(idx, isClone, 'auto');
+    }
+
+    function finalizeImport(idx, isClone, attStrategy) {
+      const cs = state.caseStudy, sv = cs.sideView;
+      const src = state.bankStandalone[idx];
+      const newPos = cs.items.length + 1;
+      const imported = {
+        id: isClone ? `${src.id}-COPY` : src.id, type: src.type, title: src.title, points: src.points,
+        scoringRule: src.scoringRule, attempts: 0, flagged: false, stem: src.stem, choices: JSON.parse(JSON.stringify(src.choices))
+      };
+
+      let msg = `Added ${imported.id} as Q${newPos}`;
+      if (src.attachment) {
+        const isDup = sv.tabs.some(t => t.title.toLowerCase() === src.attachment.title.toLowerCase());
+        if (isDup) {
+          msg = `Added ${imported.id} as Q${newPos} — skipped duplicate "${src.attachment.title}" (already in Shared Side View)`;
+        } else if (attStrategy === 'auto') {
+          const tid = 'imp-' + Date.now();
+          sv.tabs.push({ id: tid, title: src.attachment.title, type: 'rich', unlockAt: newPos, html: src.attachment.html });
+          sv.activeTabId = tid;
+          cs.forwardOnly = true;
+          msg = `Added ${imported.id} as Q${newPos} & auto-added "${src.attachment.title}" to Shared Side View (unlocks at Q${newPos} [NEW])`;
+        } else if (attStrategy === 'inline') {
+          imported.stem += `<div style="margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:6px;background:#fafbfd;">${src.attachment.html}</div>`;
+          msg = `Added ${imported.id} as Q${newPos} with "${src.attachment.title}" placed inline in stem`;
+        } else if (attStrategy === 'replace-last') {
+          sv.tabs[sv.tabs.length - 1] = { id: 'rep-' + Date.now(), title: src.attachment.title, type: 'rich', unlockAt: newPos, html: src.attachment.html };
+          msg = `Replaced last tab with "${src.attachment.title}" & added ${imported.id} as Q${newPos}`;
+        }
+      }
+
+      cs.items.push(imported);
+      if (!isClone) state.bankStandalone.splice(idx, 1);
+      cs.activeIdx = cs.items.length - 1;
+      closeDialog('dialog-add-bank');
+      closeDialog('dialog-tab-conflict');
+      renderEditor();
+      showToast(msg);
+    }
+
+    function openTabConflictModal(src, newPos) {
+      $('#tab-conflict-body').innerHTML = `
+        <p style="margin-top:0;">Importing <strong>${src.id}</strong> brings attachment <strong>"${src.attachment.title}"</strong>, but this Case Study is already at the <strong>6-tab maximum</strong>. Choose how to proceed:</p>
+        <div class="flex gap-2" style="flex-direction:column;">
+          <button type="button" class="btn-soft" id="cf-inline">1. Move "${src.attachment.title}" inline into Q${newPos}'s stem (Recommended)</button>
+          <button type="button" class="btn-sm" id="cf-replace">2. Replace Tab #6 with "${src.attachment.title}" (unlocks at Q${newPos})</button>
+          <button type="button" class="btn-ghost" id="cf-skip">3. Import Q${newPos} without its attachment</button>
+        </div>`;
+      $('#cf-inline').onclick = () => finalizeImport(state.pendingImportQ.idx, state.pendingImportQ.isClone, 'inline');
+      $('#cf-replace').onclick = () => finalizeImport(state.pendingImportQ.idx, state.pendingImportQ.isClone, 'replace-last');
+      $('#cf-skip').onclick = () => finalizeImport(state.pendingImportQ.idx, state.pendingImportQ.isClone, 'skip');
+      openDialog('dialog-tab-conflict');
+    }
+
+    function openRemoveModal() {
+      const cs = state.caseStudy, idx = cs.activeIdx, q = cs.items[idx];
+      const visTabs = cs.sideView.tabs.filter(t => (t.unlockAt || 1) <= idx + 1);
+      $('#remove-q-body').innerHTML = `
+        <p style="margin-top:0;">Choose how to remove <strong>Q${idx + 1} (${q.id} — ${q.title})</strong> from <strong>${cs.id}</strong>:</p>
+        <div class="picker-item" style="flex-direction:column;align-items:stretch;">
+          <div class="flex items-center justify-between">
+            <strong>Option 1: Unlink to Standalone (Keep in Question Bank)</strong>
+            <span class="badge badge-green">Recommended</span>
+          </div>
+          <label class="flex items-center gap-2 text-xs mt-2" style="cursor:pointer;">
+            <input type="checkbox" id="rem-copy-sv" checked /> Copy ${visTabs.length} visible Case Study Side View tab(s) into the standalone question (prevents broken prompts)
+          </label>
+          ${q.attempts ? `<div class="text-xs mt-2" style="color:var(--warning);">⚠ ${q.attempts} historical Case Study attempts will stay frozen under past exams; future standalone attempts start a clean metric cohort.</div>` : ''}
+          <button type="button" class="btn-primary btn-sm mt-2" id="btn-confirm-unlink" style="align-self:flex-start;">Unlink Q${idx + 1} to Question Bank</button>
+        </div>
+        <div class="picker-item" style="flex-direction:column;align-items:stretch;">
+          <strong>Option 2: Delete Permanently</strong>
+          <div class="text-xs mt-2">${q.attempts ? `🔒 <strong>Blocked:</strong> This item has ${q.attempts} historical student attempts. Unlink instead to protect gradebook &amp; psychometric integrity.` : 'Item has 0 attempts and can be safely deleted.'}</div>
+          <button type="button" class="btn-danger btn-sm mt-2" id="btn-confirm-del" style="align-self:flex-start;" ${q.attempts ? 'disabled' : ''}>Delete Permanently</button>
+        </div>`;
+
+      const cleanupAfterRemove = () => {
+        const removedNum = idx + 1;
+        cs.items.splice(idx, 1);
+        // Auto re-index any downstream tab unlock numbers!
+        cs.sideView.tabs.forEach(t => { if ((t.unlockAt || 1) > removedNum) t.unlockAt--; });
+        cs.activeIdx = Math.min(idx, cs.items.length - 1);
+        closeDialog('dialog-remove-q');
+        renderEditor();
+      };
+
+      $('#btn-confirm-unlink').onclick = () => {
+        const copySv = $('#rem-copy-sv').checked;
+        state.bankStandalone.unshift({
+          id: q.id, type: q.type, title: `${q.title} (Unlinked)`, points: q.points, scoringRule: q.scoringRule,
+          attempts: 0, folder: cs.folder, ready: true, linkedCase: null,
+          attachment: copySv && visTabs.length ? { title: `${visTabs.length} copied Case tab(s)`, type: 'rich', html: visTabs[0].html } : null,
+          stem: q.stem, choices: q.choices
+        });
+        cleanupAfterRemove();
+        showToast(`Unlinked ${q.id} to Question Bank${copySv ? ` (copied ${visTabs.length} visible tabs)` : ''} & re-indexed unfolding tabs`);
+      };
+      $('#btn-confirm-del').onclick = () => { cleanupAfterRemove(); showToast(`Deleted ${q.id} permanently & re-indexed unfolding tabs`); };
+      openDialog('dialog-remove-q');
+    }
+
+    /* ================= 3. STUDENT PREVIEW (FORWARD-ONLY LOCK + NEW TAB UNLOCK) ================= */
+    function renderPreview() {
+      const cs = state.caseStudy, sv = cs.sideView, curIdx = cs.activeIdx, curQNum = curIdx + 1;
+      if (curIdx > state.studentMaxReached) state.studentMaxReached = curIdx;
+      const q = cs.items[curIdx];
+      const visTabs = sv.tabs.filter(t => (t.unlockAt || 1) <= curQNum);
+      let activeTab = visTabs.find(t => t.id === sv.activeTabId) || visTabs[0];
+      const canGoBack = !cs.forwardOnly && curIdx > 0;
+
+      $('#view-preview').innerHTML = `
+        <div class="student-frame ${state.viewport === 'ipad' ? 'ipad' : ''}">
+          <div class="student-bar">
+            <span><strong>Student Exam Preview</strong> · ${cs.title}</span>
+            <div class="flex items-center gap-2">
+              ${cs.forwardOnly ? '<span class="badge badge-amber">🔒 Forward-Only (No Backtracking)</span>' : '<span class="badge badge-green">Backtracking Allowed</span>'}
+              <span>Item ${curQNum} of ${cs.items.length}</span>
+            </div>
+          </div>
+          <div class="workspace-split" style="border-radius:0 0 var(--radius) var(--radius);border-top:none;min-height:500px;">
+            <div class="split-left">
+              <div class="tablist" role="tablist">
+                ${visTabs.map(t => {
+                  const isNew = (t.unlockAt || 1) === curQNum && curQNum > 1;
+                  return `<button type="button" role="tab" aria-selected="${t.id === activeTab.id}" data-ptab="${t.id}">📝 ${t.title}${isNew ? ' <span class="badge-new">NEW</span>' : ''}</button>`;
+                }).join('')}
+              </div>
+              <div style="padding:16px;background:#fff;flex:1;overflow:auto;">${activeTab.html}</div>
+            </div>
+            <div class="split-right" style="padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between;">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="badge badge-indigo">Question ${curQNum} of ${cs.items.length} · ${q.type} (${q.points} pt${q.points > 1 ? 's' : ''})</span>
+                  <span class="text-xs">${q.scoringRule}</span>
+                </div>
+                <div style="font-size:15px;margin-bottom:16px;">${q.stem}</div>
+                ${q.choices.map((c, i) => `<label class="student-choice"><input type="${q.type === 'MSQ' ? 'checkbox' : 'radio'}" name="stu-c" style="margin-top:3px;" /><span><strong>${String.fromCharCode(65 + i)}.</strong> ${c.text}</span></label>`).join('')}
+              </div>
+              <div class="flex items-center justify-between mt-3" style="padding-top:12px;border-top:1px solid var(--border);">
+                <button type="button" class="btn-sm" id="stu-prev" ${!canGoBack ? 'disabled title="Forward-Only Navigation Lock prevents returning to previous unfolding items"' : ''}>← Previous${cs.forwardOnly && curIdx > 0 ? ' (Locked 🔒)' : ''}</button>
+                <div class="flex gap-2">
+                  ${curIdx < cs.items.length - 1
+                    ? `<button type="button" class="btn-primary btn-sm" id="stu-next">Submit &amp; Next (Q${curQNum + 1}) →</button>`
+                    : `<button type="button" class="btn-soft btn-sm" id="stu-restart">↺ Restart Case from Q1</button>`}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      $$('[data-ptab]').forEach(b => b.onclick = () => { sv.activeTabId = b.dataset.ptab; renderPreview(); });
+      $('#stu-prev')?.addEventListener('click', () => { cs.activeIdx--; renderPreview(); });
+      $('#stu-next')?.addEventListener('click', () => {
+        cs.activeIdx++;
+        const newlyUnlocked = sv.tabs.find(t => t.unlockAt === cs.activeIdx + 1);
+        if (newlyUnlocked) { sv.activeTabId = newlyUnlocked.id; showToast(`🆕 New chart tab unlocked: "${newlyUnlocked.title}"`); }
+        renderPreview();
+      });
+      $('#stu-restart')?.addEventListener('click', () => { cs.activeIdx = 0; sv.activeTabId = sv.tabs[0].id; renderPreview(); });
+    }
+
+    /* Global Wiring & Scenario Shortcuts */
+    $('#nav-bank').onclick = () => setView('bank');
+    $('#nav-editor').onclick = () => setView('editor');
+    $('#nav-preview').onclick = () => { state.caseStudy.activeIdx = 0; setView('preview'); };
+    $('#vp-desktop').onclick = () => { state.viewport = 'desktop'; $('#vp-desktop').setAttribute('aria-pressed', 'true'); $('#vp-ipad').setAttribute('aria-pressed', 'false'); renderPreview(); };
+    $('#vp-ipad').onclick = () => { state.viewport = 'ipad'; $('#vp-desktop').setAttribute('aria-pressed', 'false'); $('#vp-ipad').setAttribute('aria-pressed', 'true'); renderPreview(); };
+    $('#btn-save').onclick = () => showToast(`Saved ${state.caseStudy.id} (${state.caseStudy.items.length} items · ${getCaseTotalPts()} pts)`);
+    $$('[data-close-dialog]').forEach(b => b.onclick = () => closeDialog(b.dataset.closeDialog));
+
+    const activatePill = (id) => { $$('.scenario-pill').forEach(p => p.classList.remove('active')); $(`#${id}`).classList.add('active'); };
+    $('#sc-bank').onclick = () => { activatePill('sc-bank'); state.bankExpanded = true; setView('bank'); };
+    $('#sc-add-att').onclick = () => { activatePill('sc-add-att'); setView('editor'); openAddFromBankModal(); };
+    $('#sc-6tab').onclick = () => {
+      activatePill('sc-6tab');
+      const sv = state.caseStudy.sideView;
+      while (sv.tabs.length < MAX_SIDE_TABS) sv.tabs.push({ id: 'fill-' + sv.tabs.length, title: `Extra Chart Tab ${sv.tabs.length + 1}`, type: 'rich', unlockAt: 1, html: '<p>Clinical data…</p>' });
+      setView('editor'); openAddFromBankModal();
+      showToast('Filled Side View to 6/6 tabs — click "+ Add to Case" on Q-412 to see the 6-Tab Conflict Modal!');
+    };
+    $('#sc-remove').onclick = () => { activatePill('sc-remove'); setView('editor'); openRemoveModal(); };
+    $('#sc-preview').onclick = () => { activatePill('sc-preview'); state.caseStudy.activeIdx = 0; setView('preview'); };
+
+    renderBank();
+  </script>
+</body>
+</html>
